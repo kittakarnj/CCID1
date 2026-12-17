@@ -25,9 +25,12 @@
 .vw .meta{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.88rem;color:var(--mut)}
 .ft-ic{display:inline-grid;place-items:center;min-width:44px;height:26px;padding:0 6px;border-radius:6px;color:#fff;font-size:.72rem;font-weight:800}
 .lk{display:grid;gap:8px}
-.lk a.it{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none}
-.lk a.it:hover{border-color:var(--acc)}
-.lk .ic3{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--soft);color:var(--acc)}
+.lk a.it{display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-left:6px solid var(--lc,var(--acc));border-radius:12px;background:var(--card);color:var(--ink);text-decoration:none}
+.lk a.it:hover{border-color:var(--lc,var(--acc));box-shadow:0 0 0 3px color-mix(in srgb,var(--lc) 15%,transparent)}
+.lk .ic3{width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:color-mix(in srgb,var(--lc,var(--acc)) 14%,transparent);color:var(--lc,var(--acc))}
+.lk-h{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:.95rem;font-weight:700;color:var(--lc)}
+.lk-h::before{content:"";width:12px;height:12px;border-radius:4px;background:var(--lc)}
+.lk-h span{font-weight:400;color:var(--mut);font-size:.85rem}
 .lk small{color:var(--mut)}
 `;
   { const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st); }
@@ -85,6 +88,10 @@
   }
 
   /* ---------- แหล่งข้อมูล / ลิงก์ ---------- */
+  /* สีประจำหมวดลิงก์ : หมวดที่ใช้บ่อยมีสีตายตัว หมวดอื่นได้สีจากชื่อ (ชื่อเดิม = สีเดิมเสมอ) */
+  const LK_FIX = { "ระบบงาน": "#1565C0", "แหล่งข้อมูล": "#2E7D32", "กฎหมาย / ระเบียบ": "#6A1B9A", "กฎหมาย": "#6A1B9A", "ธนาคาร": "#C77700", "หน่วยงาน": "#00838F", "อื่น ๆ": "#5B6B7F" };
+  const LK_PAL = ["#AD1457", "#00838F", "#C77700", "#4E342E", "#283593", "#558B2F", "#D84315", "#00695C"];
+  const lkColor = (c) => LK_FIX[c] || LK_PAL[[...String(c)].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 7) % LK_PAL.length];
   const safeUrl = (u) => { try { const x = new URL(String(u)); return /^https?:$/.test(x.protocol) ? x.href : ""; } catch (e) { return ""; } };
   function dbPage(el) {
     const L = EDITS.merge("links", DB.links), cats = [...new Set(L.map((l) => l.cat || "อื่น ๆ"))], F = files();
@@ -92,7 +99,7 @@
     const counts = [["รายการเดินบัญชี", DB.tx.length, "ana"], ["บัญชี", DB.accounts.length, "acct"], ["บุคคล", DB.persons.length, "acct"], ["ภาพ", F.filter((f) => f.kind === "img").length, "img"], ["เอกสาร", F.filter((f) => f.kind === "doc").length, "docs"], ["คำให้การ", (DB.wit || []).length, "wit"], ["เหตุการณ์", DB.events.length, "case"], ["บัตรเครดิต (รายการ)", ((DB.cc || {}).tx || []).length, "cc"]];
     el.innerHTML = `<div class="grid"><div class="an-hd"><h1 style="margin:0;font-size:clamp(1.5rem,3.4vw,2.2rem);color:var(--nv)">แหล่งข้อมูล / ลิงก์</h1><p class="muted" style="margin:.35em 0 0">ลิงก์ที่ทีมใช้ร่วมกัน และทะเบียนแหล่งข้อมูลทั้งหมดในระบบ · ข้อมูล ณ ${esc(dtTh(DB.made || ""))}</p></div>
       ${EDITS.bar("links", "ลิงก์")}
-      <section class="card"><h2>ลิงก์</h2>${L.length ? cats.map((c) => `<h3 style="margin:14px 0 8px;font-size:.95rem;color:var(--mut)">${esc(c)}</h3><div class="lk">${L.filter((l) => (l.cat || "อื่น ๆ") === c).map((l) => { const u = safeUrl(l.url); return u ? `<a class="it" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span class="ic3">${ic("link", 22)}</span><span><b>${esc(l.title || u)}</b>${l._loc ? ' <span class="locb">ในเครื่อง</span>' : ""}<br><small>${esc(new URL(u).host)}${l.note ? " · " + esc(l.note) : ""}</small></span>${ic("arrow", 20)}</a>` : `<div class="it" style="display:block;padding:12px 14px;border:1px dashed var(--line);border-radius:12px"><b>${esc(l.title || "")}</b> <small class="muted">ลิงก์ไม่ถูกต้อง (เปิดได้เฉพาะ http / https)</small></div>`; }).join("")}</div>`).join("") : `<div class="empty">ยังไม่มีลิงก์</div>`}
+      <section class="card"><h2>ลิงก์</h2>${L.length ? cats.map((c) => `<h3 class="lk-h" style="--lc:${lkColor(c)}">${esc(c)} <span>${L.filter((l) => (l.cat || "อื่น ๆ") === c).length} ลิงก์</span></h3><div class="lk" style="--lc:${lkColor(c)}">${L.filter((l) => (l.cat || "อื่น ๆ") === c).map((l) => { const u = safeUrl(l.url); return u ? `<a class="it" href="${esc(u)}" target="_blank" rel="noopener noreferrer"><span class="ic3">${ic("link", 22)}</span><span><b>${esc(l.title || u)}</b>${l._loc ? ' <span class="locb">ในเครื่อง</span>' : ""}<br><small>${esc(new URL(u).host)}${l.note ? " · " + esc(l.note) : ""}</small></span>${ic("arrow", 20)}</a>` : `<div class="it" style="display:block;padding:12px 14px;border:1px dashed var(--line);border-radius:12px"><b>${esc(l.title || "")}</b> <small class="muted">ลิงก์ไม่ถูกต้อง (เปิดได้เฉพาะ http / https)</small></div>`; }).join("")}</div>`).join("") : `<div class="empty">ยังไม่มีลิงก์</div>`}
         <form class="wk-add" id="lkAdd" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1.5fr) minmax(0,1fr) max-content"><label>ชื่อลิงก์<input id="lkT" required></label><label>ที่อยู่ (https://…)<input id="lkU" type="url" required placeholder="https://"></label><label>หมวด<input id="lkC" list="lkCl"><datalist id="lkCl">${cats.map((c) => `<option value="${esc(c)}">`).join("")}</datalist></label><button type="submit" class="btn pri">เพิ่มลิงก์</button></form>
         <p class="hint">ลิงก์ใช้ร่วมกับทีมได้เมื่อผู้ดูแลรวมเข้าไฟล์ · อย่าใส่ลิงก์ที่มีรหัสผ่านหรือโทเคนในที่อยู่</p></section>
       <section class="card"><h2>ทะเบียนแหล่งข้อมูลในระบบ</h2><div class="hm-kpi" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px">${counts.map(([l, n, t]) => `<button type="button" class="btn" data-tab="${t}" style="display:grid;justify-items:start;min-height:64px;text-align:left"><small class="muted" style="font-weight:400">${l}</small><b class="num" style="font-size:1.3rem">${fmt0(n)}</b></button>`).join("")}</div>
