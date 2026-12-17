@@ -25,7 +25,7 @@ body.bx-fs{overflow:hidden}
 .bx-in svg .dl{fill:#6A7A90;font-size:11.5px}
 .bx-hd{position:absolute;font:700 14px/1 "Sarabun",sans-serif;color:#5B6B7F;white-space:nowrap}
 .bx{position:absolute;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px 7px 10px;border-radius:12px;background:#fff;border:2px solid var(--c);box-shadow:0 1px 3px rgba(16,32,56,.12);color:#16202E;font-family:"Sarabun",sans-serif;cursor:pointer;overflow:visible}
-.bx.t-ext{background:#FFF9E3;border-color:#E9C46A}
+.bx.t-ext{background:color-mix(in srgb,var(--c) 10%,#fff);border-color:color-mix(in srgb,var(--c) 70%,#fff)}
 .bx.t-stm{background:#F2FAF4}
 .bx.t-sus{background:#FFF4F3}
 .bx.t-cash,.bx.t-unk{background:#F4F6F9;border-color:#B8C3D1}
@@ -105,7 +105,10 @@ body.bx-fs{overflow:hidden}
     N.forEach((n) => { if (n.k.startsWith("p:")) DB.accounts.filter((a) => a.owner === n.k.slice(2)).forEach((a) => n.nos.add(a.no)); });
     return { N, E };
   }
-  const nodeColor = (n) => n.pid ? perColor(n.pid) : n.kind === "per" ? perColor(n.k.slice(2)) : n.kind === "cash" ? "#8D6E63" : n.kind === "unk" ? "#90A4AE" : n.kind === "acc" ? "#546E7A" : "#C9A227";
+  /* คู่โอนนอกคดี : ชื่อเดียวกัน = สีเดียวกัน (ทุกบัญชีของคนนั้น) คนละชื่อ = คนละสี */
+  const EXT_PAL = ["#C62828", "#1565C0", "#2E7D32", "#6A1B9A", "#EF6C00", "#00838F", "#AD1457", "#4E342E", "#283593", "#558B2F", "#D84315", "#00695C", "#7B1FA2", "#9E7700", "#37474F", "#0277BD"];
+  const extColor = (name) => EXT_PAL[[...nameKey(name || "")].reduce((h, ch) => (h * 31 + ch.codePointAt(0)) >>> 0, 11) % EXT_PAL.length];
+  const nodeColor = (n) => n.pid ? perColor(n.pid) : n.kind === "ext" ? extColor(n.name) : n.kind === "per" ? perColor(n.k.slice(2)) : n.kind === "cash" ? "#8D6E63" : n.kind === "unk" ? "#90A4AE" : n.kind === "acc" ? "#546E7A" : "#C9A227";
   const nodeType = (n) => n.kind === "cash" ? "t-cash" : n.kind === "unk" ? "t-unk" : n.kind === "ext" ? "t-ext" : n.kind === "per" && suspectish(n.k.slice(2)) && DB.P.get(n.k.slice(2)).role === "ผู้ต้องหา" ? "t-sus" : n.stm ? "t-stm" : "t-ext";
 
   /* ---------- จัดวาง ---------- */
@@ -115,7 +118,8 @@ body.bx-fs{overflow:hidden}
     place.set(focus, 1);
     /* ซ้าย : ผู้โอนเข้ามา */
     const ins = [...F.inn.values()].sort((a, b) => (a.s === "unk" ? -1 : b.s === "unk" ? 1 : b.v - a.v));
-    ins.slice(0, lim).forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
+    const byName = (L, key) => { const g = new Map(); L.forEach((e) => { const nm = nameKey(N.get(e[key]).name); if (!g.has(nm)) g.set(nm, []); g.get(nm).push(e); }); return [...g.values()].flat(); };   /* ชื่อเดียวกันอยู่ติดกัน เรียงตามยอดสูงสุดของกลุ่ม */
+    byName(ins.slice(0, lim), "s").forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
     if (ins.length > lim) { const r = ins.slice(lim); cols[0].push({ more: "L", n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), to: focus }); }
     /* ขวา : คลี่ทีละแถว */
     let c = 1, frontier = [focus], parent = new Map();
@@ -128,7 +132,7 @@ body.bx-fs{overflow:hidden}
         const outs = [...P.out.values()].sort((a, b) => b.v - a.v), mine = [];
         for (const e of outs) { if (place.has(e.d)) continue; mine.push(e); }
         const L = pk === focus ? lim + 2 : Math.max(6, lim - 2), show = mine.slice(0, (ST.more && ST.more[pk]) || L);
-        show.forEach((e) => { place.set(e.d, c + 1); parent.set(e.d, pk); next.push(e.d); tree.add(e.k); });
+        byName(show, "d").forEach((e) => { place.set(e.d, c + 1); parent.set(e.d, pk); next.push(e.d); tree.add(e.k); });
         if (mine.length > show.length) { const r = mine.slice(show.length); next.push({ more: pk, n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), from: pk }); }
       }
       if (!next.length) break;
