@@ -14,8 +14,9 @@
 .bx-tb .z{min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;color:var(--mut)}
 .bx-tb .btn.sq{min-width:40px;padding:0 10px}
 .bx-card{display:grid;gap:10px}
-.bx-card:fullscreen{background:#fff;padding:12px;grid-template-rows:auto minmax(0,1fr) auto}
-.bx-card:fullscreen .bx-w{height:auto}
+body.bx-fs .bx-card{position:fixed;inset:0;z-index:50;background:#fff;color:#16202E;padding:12px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left));grid-template-rows:auto minmax(0,1fr) auto}
+body.bx-fs .bx-w{height:auto}
+body.bx-fs{overflow:hidden}
 .bx-w{color-scheme:light;background:#fff;border:1px solid #DCE2EA;border-radius:12px;overflow:auto;height:min(76vh,900px);position:relative;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
 .bx-s{position:relative}
 .bx-in{position:absolute;left:0;top:0;transform-origin:0 0}
@@ -212,7 +213,7 @@
     box.innerHTML = `<div class="bx-card" id="bxCard">
       <div class="bx-tb"><div class="g"><label class="muted" for="bxF" style="font-size:.88rem">ศูนย์กลาง</label><select id="bxF">${opts}</select>
         <select id="bxL" aria-label="จำนวนกล่องต่อแถว">${[6, 10, 15, 25, 50].map((v) => `<option value="${v}" ${v === ST.lim ? "selected" : ""}>${v} กล่องต่อแถว</option>`).join("")}</select></div>
-        <div class="g"><button type="button" class="btn sq" id="bxZo" aria-label="ย่อ">−</button><span class="z" id="bxZ"></span><button type="button" class="btn sq" id="bxZi" aria-label="ขยาย">+</button><button type="button" class="btn" id="bxFit">พอดีจอ</button><button type="button" class="btn" id="bxFs">เต็มจอ</button><button type="button" class="btn" id="bxPr">พิมพ์</button></div></div>
+        <div class="g"><button type="button" class="btn sq" id="bxZo" aria-label="ย่อ">−</button><span class="z" id="bxZ"></span><button type="button" class="btn sq" id="bxZi" aria-label="ขยาย">+</button><button type="button" class="btn" id="bxFit">พอดีจอ</button><button type="button" class="btn ${document.body.classList.contains("bx-fs") ? "pri" : ""}" id="bxFs">${document.body.classList.contains("bx-fs") ? "ออกจากเต็มจอ" : "เต็มจอ"}</button><button type="button" class="btn" id="bxPr">พิมพ์</button></div></div>
       <div class="bx-w" id="bxW"><div class="bx-s" id="bxS"><div class="bx-in" id="bxIn" style="width:${w}px;height:${h}px">${heads}<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${svg}</svg>${html}</div></div></div>
       <div class="bx-lg"><span><i></i>เส้นทึบ = ยอดรวม · จำนวนครั้ง</span><label><i class="d"></i><input type="checkbox" id="bxD" ${ST.dash ? "checked" : ""}> เส้นประ = โอนให้คนที่มีกล่องอยู่แล้ว ${fmt0(L.notes.dash)} คู่</label>
         ${L.notes.big ? `<span>ไม่คลี่ให้เอง ${fmt0(L.notes.big)} คน เพราะเงินหมุนเวียนมากกว่ายอดที่รับในผังหลายเท่า กด + เพื่อคลี่</span>` : ""}${O.note ? `<span>${O.note}</span>` : ""}<span>ซูม : ล้อเมาส์ (เต็มจอ) หรือ Ctrl + ล้อเมาส์ · ลากพื้นที่ว่างเพื่อเลื่อน</span><span>กล่อง ✓ = มี statement · ◎ = ตั้งเป็นศูนย์กลาง · คลิกกล่อง = ดูรายละเอียด</span></div></div>`;
@@ -228,7 +229,7 @@
     /* ล้อเมาส์ : เต็มจอ = ซูมได้เลย · ปกติ = กด Ctrl ค้างแล้วหมุน (ไม่ให้แย่งการเลื่อนหน้า) ; ซูมโดยจุดใต้เมาส์อยู่ที่เดิม */
     const zoomAt = (nz, cx, cy) => { const r = wrap.getBoundingClientRect(), px = (wrap.scrollLeft + cx - r.left) / z, py = (wrap.scrollTop + cy - r.top) / z; setZ(nz); wrap.scrollLeft = px * z - (cx - r.left); wrap.scrollTop = py * z - (cy - r.top); ST.z = z; save(); };
     wrap.addEventListener("wheel", (e) => {
-      const fs = document.fullscreenElement && document.fullscreenElement.contains(wrap);
+      const fs = document.body.classList.contains("bx-fs");
       if (!fs && !e.ctrlKey) return;
       e.preventDefault(); zoomAt(z * Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY);
     }, { passive: false });
@@ -242,7 +243,12 @@
     wrap.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.target.closest(".bx,button")) return; drag = { x: e.clientX, y: e.clientY, l: wrap.scrollLeft, t: wrap.scrollTop }; wrap.style.cursor = "grabbing"; });
     addEventListener("pointermove", (e) => { if (!drag) return; wrap.scrollLeft = drag.l - (e.clientX - drag.x); wrap.scrollTop = drag.t - (e.clientY - drag.y); });
     addEventListener("pointerup", () => { drag = null; wrap.style.cursor = ""; });
-    $("#bxFs", box).onclick = async () => { const c = $("#bxCard", box); if (document.fullscreenElement) return document.exitFullscreen(); try { await c.requestFullscreen(); setTimeout(() => { if (!ST.z) setZ(fitZ()); }, 200); } catch (e) { toast("เบราว์เซอร์นี้ไม่รองรับเต็มจอ"); } };
+    /* เต็มจอ : ทั้งหน้าเข้าเต็มจอ แล้วให้กรอบผังคลุมทั้งจอ — หน้าต่างรายละเอียด / ค้นหา / แจ้งเตือน จึงยังขึ้นทับได้ */
+    $("#bxFs", box).onclick = async () => {
+      if (document.body.classList.contains("bx-fs")) { document.body.classList.remove("bx-fs"); if (document.fullscreenElement) try { await document.exitFullscreen(); } catch (e) { } return again(); }
+      document.body.classList.add("bx-fs"); try { await document.documentElement.requestFullscreen(); } catch (e) { }
+      again();
+    };
     $("#bxPr", box).onclick = () => { const z0 = z; setZ(Math.min(1, 1050 / w)); document.body.classList.add("bx-print"); setTimeout(() => { try { window.print(); } catch (e) { } document.body.classList.remove("bx-print"); setZ(z0); }, 100); };
     const again = () => chart(box, G, O);
     $("#bxF", box).onchange = (e) => { ST.focus = e.target.value; ST.exp = []; ST.col = []; ST.more = {}; save(); again(); };
@@ -258,6 +264,9 @@
     };
     box.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches(".bx")) e.target.click(); };
   }
+  /* ออกจากเต็มจอด้วย Esc / ปุ่มของเบราว์เซอร์ / เปลี่ยนหน้า → คืนกรอบผังกลับที่เดิม */
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("bx-fs")) { document.body.classList.remove("bx-fs"); const b = $("#bxFs"); if (b) { b.textContent = "เต็มจอ"; b.classList.remove("pri"); } } });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("bx-fs") && !document.fullscreenElement && $("#modal").hidden) { const b = $("#bxFs"); if (b) b.click(); } });
   window.BOX = { chart, newGraph };
   window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { chart(box, graph(T), { key: "cib_box" }); } } });
 })();

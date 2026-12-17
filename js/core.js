@@ -166,6 +166,7 @@ const accName = (a) => a ? (a.name || (ownerOf(a) || {}).name || "") : "";
 function reg(id, page) { PAGES[id] = page; }
 const menuOf = (id) => MENUS.find((m) => m[0] === id);
 function go(id, opt, noPush) {
+  document.body.classList.remove("bx-fs"); if (document.fullscreenElement) { try { document.exitFullscreen(); } catch (e) { } }
   if (!menuOf(id)) id = "home";
   TAB = id; const m = menuOf(id);
   $("#pageTitle").textContent = m[1]; document.title = m[1] + " · " + (DB && DB.case ? DB.case : CFG.appName);
