@@ -114,13 +114,14 @@ body.bx-fs{overflow:hidden}
   /* ---------- จัดวาง ---------- */
   function layout(G, focus) {
     const { N } = G, cols = [[], [focus]], place = new Map(), tree = new Set(), notes = { big: 0, dash: 0 };
-    const F = N.get(focus), lim = ST.lim, exp = new Set(ST.exp), col = new Set(ST.col);
+    const F = N.get(focus), lim = ST.lim + (ST.moreL || 0), exp = new Set(ST.exp), col = new Set(ST.col);
     place.set(focus, 1);
     /* ซ้าย : ผู้โอนเข้ามา */
     const ins = [...F.inn.values()].sort((a, b) => (a.s === "unk" ? -1 : b.s === "unk" ? 1 : b.v - a.v));
     const byName = (L, key) => { const g = new Map(); L.forEach((e) => { const nm = nameKey(N.get(e[key]).name); if (!g.has(nm)) g.set(nm, []); g.get(nm).push(e); }); return [...g.values()].flat(); };   /* ชื่อเดียวกันอยู่ติดกัน เรียงตามยอดสูงสุดของกลุ่ม */
     byName(ins.slice(0, lim), "s").forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
     if (ins.length > lim) { const r = ins.slice(lim); cols[0].push({ more: "L", n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), to: focus }); }
+    if (ST.moreL) cols[0].push({ less: "L", n: Math.min(ins.length, lim) - ST.lim });
     /* ขวา : คลี่ทีละแถว */
     let c = 1, frontier = [focus], parent = new Map();
     while (frontier.length && c < 9) {
@@ -134,6 +135,7 @@ body.bx-fs{overflow:hidden}
         const L = pk === focus ? lim + 2 : Math.max(6, lim - 2), show = mine.slice(0, (ST.more && ST.more[pk]) || L);
         byName(show, "d").forEach((e) => { place.set(e.d, c + 1); parent.set(e.d, pk); next.push(e.d); tree.add(e.k); });
         if (mine.length > show.length) { const r = mine.slice(show.length); next.push({ more: pk, n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), from: pk }); }
+        if (ST.more && ST.more[pk]) next.push({ less: pk, n: show.length - Math.min(mine.length, L) });
       }
       if (!next.length) break;
       cols[c + 1] = next; frontier = next.filter((x) => typeof x === "string"); c++;
@@ -146,14 +148,14 @@ body.bx-fs{overflow:hidden}
     const { N, E } = G;
     const cands = O.cands ? O.cands.map((k) => N.get(k)).filter(Boolean) : [...N.values()].filter((n) => n.stm).sort((a, b) => b.i + b.o - (a.i + a.o));
     if (!N.size || !cands.length) { box.innerHTML = `<div class="empty">${O.empty || "ไม่มีรายการในช่วงที่กรอง"}</div>`; return; }
-    if (!cands.some((n) => n.k === ST.focus)) { ST.focus = cands[0].k; ST.exp = []; ST.col = []; ST.more = {}; save(); }
+    if (!cands.some((n) => n.k === ST.focus)) { ST.focus = cands[0].k; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); }
     const focus = ST.focus, L = layout(G, focus);
     /* เส้นทั้งหมด (ระบุด้วยคีย์กล่อง) — คำนวณก่อน เพื่อกำหนดความสูงกล่องตามจำนวนเส้นเข้า-ออก */
-    const pk = (x, c) => (typeof x === "string" ? x : `more:${x.more}:${c}`);
+    const pk = (x, c) => (typeof x === "string" ? x : x.less ? `less:${x.less}:${c}` : `more:${x.more}:${c}`);
     const placed = new Set(); L.cols.forEach((list, c) => (list || []).forEach((x) => placed.add(pk(x, c))));
     const lines = [], dash = [];
-    L.cols[0].forEach((x) => { const k = pk(x, 0); if (typeof x === "string") { const e = E.get(x + ">" + focus); if (e) lines.push({ s: k, d: focus, v: e.v, n: e.n, col: nodeColor(N.get(x)) }); } else lines.push({ s: k, d: focus, v: x.v, n: x.c, col: "#9AA8BA", dashed: true }); });
-    L.cols.forEach((list, c) => { if (c < 2) return; (list || []).forEach((x) => { const k = pk(x, c); if (typeof x === "string") { const p = L.parent.get(x), e = E.get(p + ">" + x); if (e) lines.push({ s: p, d: k, v: e.v, n: e.n, col: nodeColor(N.get(p)) }); } else lines.push({ s: x.from, d: k, v: x.v, n: x.c, col: "#9AA8BA", dashed: true }); }); });
+    L.cols[0].forEach((x) => { const k = pk(x, 0); if (typeof x === "string") { const e = E.get(x + ">" + focus); if (e) lines.push({ s: k, d: focus, v: e.v, n: e.n, col: nodeColor(N.get(x)) }); } else if (!x.less) lines.push({ s: k, d: focus, v: x.v, n: x.c, col: "#9AA8BA", dashed: true }); });
+    L.cols.forEach((list, c) => { if (c < 2) return; (list || []).forEach((x) => { const k = pk(x, c); if (typeof x === "string") { const p = L.parent.get(x), e = E.get(p + ">" + x); if (e) lines.push({ s: p, d: k, v: e.v, n: e.n, col: nodeColor(N.get(p)) }); } else if (!x.less) lines.push({ s: x.from, d: k, v: x.v, n: x.c, col: "#9AA8BA", dashed: true }); }); });
     E.forEach((e) => { if (L.tree.has(e.k) || !placed.has(e.s) || !placed.has(e.d) || (L.place.get(e.s) === 0 && L.place.get(e.d) === 0)) return;   /* ผู้โอนด้วยกันเองไม่เกี่ยวกับศูนย์กลาง */ dash.push({ s: e.s, d: e.d, v: e.v, n: e.n, col: nodeColor(N.get(e.s)), back: true }); });
     L.notes.dash = dash.length;
     const all = [...lines, ...(ST.dash ? dash : [])], cntO = new Map(), cntI = new Map();
@@ -201,6 +203,7 @@ body.bx-fs{overflow:hidden}
     });
     /* กล่อง */
     const html = [...pos.entries()].map(([k, p]) => {
+      if (p.more && p.more.less) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-less="${esc(p.more.less)}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">−</span><div><b>ย่อกลับ</b><small>ซ่อน ${fmt0(Math.max(0, p.more.n))} กล่องที่แสดงเพิ่ม</small></div></div>`;
       if (p.more) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-more="${esc(p.more.more)}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">+</span><div><b>อีก ${fmt0(p.more.n)} ราย</b><small>${fmtB(p.more.v)} บาท · กด = แสดงเพิ่ม</small></div></div>`;
       const n = p.n, col = k === focus ? "#6A1B9A" : nodeColor(n), pid = n.kind === "per" ? n.k.slice(2) : n.pid || "", per = pid && DB.P.get(pid);
       const av = per ? faceHTML(per, "av") : n.kind === "cash" ? `<span class="av ic" style="font-size:20px">฿</span>` : n.kind === "unk" ? `<span class="av ic">—</span>` : `<span class="av" style="background:${col}">${esc(initial(n.name))}</span>`;
@@ -260,16 +263,17 @@ body.bx-fs{overflow:hidden}
     };
     $("#bxPr", box).onclick = () => { const z0 = z; setZ(Math.min(1, 1050 / w)); document.body.classList.add("bx-print"); setTimeout(() => { try { window.print(); } catch (e) { } document.body.classList.remove("bx-print"); setZ(z0); }, 100); };
     const again = () => chart(box, G, O);
-    $("#bxF", box).onchange = (e) => { ST.focus = e.target.value; ST.exp = []; ST.col = []; ST.more = {}; save(); again(); };
-    if ($("#bxSp", box)) $("#bxSp", box).onchange = (e) => { ST.split = e.target.value === "1"; ST.exp = []; ST.col = []; ST.more = {}; save(); O.rebuild(); };
-    $("#bxL", box).onchange = (e) => { ST.lim = +e.target.value; ST.more = {}; save(); again(); };
+    $("#bxF", box).onchange = (e) => { ST.focus = e.target.value; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); again(); };
+    if ($("#bxSp", box)) $("#bxSp", box).onchange = (e) => { ST.split = e.target.value === "1"; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); O.rebuild(); };
+    $("#bxL", box).onchange = (e) => { ST.lim = +e.target.value; ST.more = {}; ST.moreL = 0; save(); again(); };
     $("#bxD", box).onchange = (e) => { ST.dash = e.target.checked; save(); again(); };
     const center = () => { const p = pos.get(focus); wrap.scrollTop = Math.max(0, (p.y + p.h / 2) * z - wrap.clientHeight / 2); };
     center();
     box.onclick = (e) => {
-      const f = e.target.closest("[data-fc]"); if (f) { e.stopPropagation(); ST.focus = f.dataset.fc; ST.exp = []; ST.col = []; ST.more = {}; save(); toast("เปลี่ยนศูนย์กลางแล้ว"); return again(); }
+      const f = e.target.closest("[data-fc]"); if (f) { e.stopPropagation(); ST.focus = f.dataset.fc; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); toast("เปลี่ยนศูนย์กลางแล้ว"); return again(); }
       const x = e.target.closest("[data-ex]"); if (x) { e.stopPropagation(); const k = x.dataset.ex, open = x.textContent.trim() === "−"; ST.exp = ST.exp.filter((y) => y !== k); ST.col = ST.col.filter((y) => y !== k); (open ? ST.col : ST.exp).push(k); save(); return again(); }
-      const m = e.target.closest("[data-more]"); if (m) { const k = m.dataset.more; if (k === "L") ST.lim = ST.lim + 10; else { ST.more = ST.more || {}; ST.more[k] = ((ST.more[k]) || Math.max(6, ST.lim - 2)) + 10; } save(); return again(); }
+      const ls = e.target.closest("[data-less]"); if (ls) { const k = ls.dataset.less; if (k === "L") ST.moreL = 0; else if (ST.more) delete ST.more[k]; save(); return again(); }
+      const m = e.target.closest("[data-more]"); if (m) { const k = m.dataset.more; if (k === "L") ST.moreL = (ST.moreL || 0) + 10; else { ST.more = ST.more || {}; ST.more[k] = ((ST.more[k]) || Math.max(6, ST.lim - 2)) + 10; } save(); return again(); }
       const b = e.target.closest("[data-bk]"); if (b) { const k = b.dataset.bk, n = N.get(k); if (k.startsWith("p:") && n.stm) showPerson(k.slice(2)); else if (k.startsWith("a:") && n.stm) showAccount(k.slice(2)); else txByAcc(n, k); }
     };
     box.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches(".bx")) e.target.click(); };
