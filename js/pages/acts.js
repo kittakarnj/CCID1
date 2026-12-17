@@ -177,14 +177,14 @@
   /* ผังเส้นเงินของกรรมที่เลือก : แบบกล่อง (ค่าเริ่มต้น เหมือนหน้าวิเคราะห์เส้นเงิน) หรือ แบบน้ำตก */
   function flowView(box, E) {
     const sel = selected(E); if (!sel.length) { box.innerHTML = `<div class="empty">ยังไม่ได้เลือกกรรมฟอกเงิน</div>`; return; }
-    const mode = ST.fm === "sankey" || !window.BOX ? "sankey" : "box";
-    box.innerHTML = `<div class="seg" role="group" aria-label="รูปแบบผัง" style="display:flex;gap:6px;margin-bottom:10px">${[["box", "แบบกล่อง"], ["sankey", "แบบน้ำตก"]].map(([k, l]) => `<button type="button" class="btn ${mode === k ? "pri" : ""}" data-fm="${k}">${l}</button>`).join("")}</div><div id="acFl"></div>`;
+    const mode = ST.fm === "sankey" || !window.BOX ? "sankey" : ST.fm === "boxed" ? "boxed" : "box";
+    box.innerHTML = `<div class="seg" role="group" aria-label="รูปแบบผัง" style="display:flex;gap:6px;margin-bottom:10px">${[["box", "แบบกล่อง"], ["boxed", "แก้ไขได้ (ลบกล่อง)"], ["sankey", "แบบน้ำตก"]].map(([k, l]) => `<button type="button" class="btn ${mode === k ? "pri" : ""}" data-fm="${k}">${l}</button>`).join("")}</div><div id="acFl"></div>`;
     $$("[data-fm]", box).forEach((b) => (b.onclick = () => { ST.fm = b.dataset.fm; save(); flowView(box, E); }));
     const host = $("#acFl", box);
-    if (mode === "box") return boxFlow(host, E, sel);
+    if (mode !== "sankey") return boxFlow(host, E, sel, mode === "boxed");
     sankeyFlow(host, E, sel);
   }
-  function boxFlow(host, E, sel) {
+  function boxFlow(host, E, sel, edit) {
     const G = BOX.newGraph(), accK = (id) => { const a = DB.A.get(id); return a && a.owner && DB.P.get(a.owner) ? "p:" + a.owner : "a:" + id; };
     const nodeFor = (key, lab) => {
       if (key.startsWith("a:")) { const a = DB.A.get(key.slice(2)), k = accK(a.id), n = G.mk(k, k.startsWith("p:") ? DB.P.get(a.owner).name : accName(a) || a.no, k.startsWith("p:") ? "per" : "acc"); n.nos.add(a.no); if (a.stm) n.stm = true; if (a.imported) n.imp = true; return k; }
@@ -198,7 +198,7 @@
     for (const f of E.fraud) { const to = accK([...f.accs][0]), dk = "d:" + nameKey(f.name); if (!G.N.has(to)) continue; const m = f.name && matchPerson(f.name); const key = m && DB.P.get(m.id) ? nodeFor("p:" + m.id) : (G.mk(dk, f.name, "ext"), dk); G.ed(key, to, f.amt, f.ids || [], f.no); }
     /* ขวา : เงินของกรรมที่เลือก ไล่ตามสัดส่วนทุกทอด */
     for (const a of sel) for (const s of a.steps) { const f = nodeFor("a:" + s.from), d = nodeFor(s.toK, s.toLab.replace(/ · [A-Z]+( \(ไม่มี statement\))?$/, "")); G.ed(f, d, s.v, s.t ? [s.t.id] : [], a.no); }
-    BOX.chart(host, G, { key: "cib_box_acts", cands: [...new Set(E.C.src.map(accK))], inLab: "รับ", outLab: "ส่งต่อ", empty: "ไม่มีเส้นเงินของกรรมที่เลือก",
+    BOX.chart(host, G, { key: edit ? "cib_box_acts_ed" : "cib_box_acts", edit, rebuild: () => boxFlow(host, E, sel, edit), cands: [...new Set(E.C.src.map(accK))], inLab: "รับ", outLab: "ส่งต่อ", empty: "ไม่มีเส้นเงินของกรรมที่เลือก",
       note: `ผังของ ${fmt0(sel.length)} กรรมที่เลือก · ตัวเลขบนเส้น = เงินของกรรมที่ไหลผ่าน (ไล่ตามสัดส่วน) · จำนวนกรรม/ครั้ง` });
   }
   function sankeyFlow(box, E, sel) {

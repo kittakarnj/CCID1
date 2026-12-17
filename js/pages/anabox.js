@@ -235,7 +235,7 @@ body.bx-fs{overflow:hidden}
     box.innerHTML = `<div class="bx-card" id="bxCard">${edBar}
       ${O.edit && ST.title ? `<p class="bx-ttl">${esc(ST.title)}</p>` : ""}
       <div class="bx-tb"><div class="g"><label class="muted" for="bxF" style="font-size:.88rem">ศูนย์กลาง</label><select id="bxF">${opts}</select>
-        ${O.rebuild ? `<select id="bxSp" aria-label="การรวมกล่อง"><option value="1" ${ST.split !== false ? "selected" : ""}>บัญชีนอกคดี : แยกตามเลขบัญชี</option><option value="0" ${ST.split === false ? "selected" : ""}>บัญชีนอกคดี : รวมตามชื่อ</option></select>` : ""}
+        ${O.splitOpt ? `<select id="bxSp" aria-label="การรวมกล่อง"><option value="1" ${ST.split !== false ? "selected" : ""}>บัญชีนอกคดี : แยกตามเลขบัญชี</option><option value="0" ${ST.split === false ? "selected" : ""}>บัญชีนอกคดี : รวมตามชื่อ</option></select>` : ""}
         <select id="bxL" aria-label="จำนวนกล่องต่อแถว">${[10, 25, 50, 100].map((v) => `<option value="${v}" ${v === ST.lim ? "selected" : ""}>${v} กล่องต่อแถว</option>`).join("")}</select></div>
         <div class="g"><button type="button" class="btn sq" id="bxZo" aria-label="ย่อ">−</button><span class="z" id="bxZ"></span><button type="button" class="btn sq" id="bxZi" aria-label="ขยาย">+</button><button type="button" class="btn" id="bxFit">พอดีจอ</button><button type="button" class="btn ${document.body.classList.contains("bx-fs") ? "pri" : ""}" id="bxFs">${document.body.classList.contains("bx-fs") ? "ออกจากเต็มจอ" : "เต็มจอ"}</button><button type="button" class="btn" id="bxPr">พิมพ์</button></div></div>
       <div class="bx-w" id="bxW"><div class="bx-s" id="bxS"><div class="bx-in" id="bxIn" style="width:${w}px;height:${h}px">${heads}<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${svg}</svg>${html}</div></div></div>
@@ -328,7 +328,7 @@ body.bx-fs{overflow:hidden}
     return { N, E };
   }
   window.BOX = { chart, newGraph, without };
-  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { const run = () => { use("cib_box"); chart(box, graph(T, ST.split !== false), { key: "cib_box", rebuild: run }); }; run(); } },
+  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { const run = () => { use("cib_box"); chart(box, graph(T, ST.split !== false), { key: "cib_box", rebuild: run, splitOpt: true }); }; run(); } },
     /* ผังแก้ไขได้ : ใช้ผังเส้นเงินเป็นแม่แบบ ลบกล่องที่ไม่สำคัญออก ตั้งชื่อผัง แล้วพิมพ์ / นำเสนอ — แยกสถานะจากผังหลัก */
-    boxed: { label: "ผังแก้ไขได้", render(box, T) { const run = () => { use("cib_box_ed"); chart(box, graph(T, ST.split !== false), { key: "cib_box_ed", rebuild: run, edit: true }); }; run(); } } });
+    boxed: { label: "ผังแก้ไขได้", render(box, T) { const run = () => { use("cib_box_ed"); chart(box, graph(T, ST.split !== false), { key: "cib_box_ed", rebuild: run, edit: true, splitOpt: true }); }; run(); } } });
 })();
