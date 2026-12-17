@@ -52,8 +52,17 @@
 `;
   let css = false;
   const ensureCss = () => { if (css) return; css = true; const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st); };
-  const ST = Object.assign({ focus: "", lim: 10, exp: [], col: [], dash: true, z: 0 }, LS.get("cib_box", {}));
-  const save = () => LS.set("cib_box", ST);
+  /* สถานะแยกตามหน้าที่ใช้ผัง (วิเคราะห์เส้นเงิน / ไล่เงินเรียงกรรม) */
+  const STATES = {};
+  let ST, save;
+  const use = (key) => { if (!STATES[key]) STATES[key] = Object.assign({ focus: "", lim: 10, exp: [], col: [], dash: true, z: 0 }, LS.get(key, {})); ST = STATES[key]; save = () => LS.set(key, ST); };
+  /* กราฟเปล่า สำหรับหน้าอื่นที่สร้างเส้นเอง : mk(k, name, kind) · ed(s, d, v, ids, tag) — n = จำนวน tag ที่ต่างกัน (เช่น เลขกรรม) */
+  function newGraph() {
+    const N = new Map(), E = new Map();
+    const mk = (k, name, kind) => { if (!N.has(k)) N.set(k, { k, name, kind, nos: new Set(), i: 0, o: 0, stm: false, imp: false, out: new Map(), inn: new Map() }); return N.get(k); };
+    const ed = (s, d, v, ids, tag) => { if (s === d) return; const k = s + ">" + d; let e = E.get(k); if (!e) { e = { k, s, d, v: 0, n: 0, ids: [], tags: new Set() }; E.set(k, e); N.get(s).out.set(d, e); N.get(d).inn.set(s, e); } e.v += v; if (ids) e.ids.push(...ids); if (tag != null) { e.tags.add(tag); e.n = e.tags.size; } else e.n++; N.get(s).o += v; N.get(d).i += v; };
+    return { N, E, mk, ed };
+  }
   const isCash = (t) => /ถอนเงินสด|ATM/.test(t.ch || "");
   const dg = (s) => String(s || "").replace(/\D/g, "");
   const W = 268, GAP = 250, PAD = 34, TOP = 56, VG = 12;
@@ -125,12 +134,12 @@
     return { cols, place, tree, parent, notes };
   }
 
-  function render(box, T) {
-    ensureCss();
-    if (!T.length) { box.innerHTML = `<div class="empty">ไม่มีรายการในช่วงที่กรอง</div>`; return; }
-    const G = graph(T), { N, E } = G;
-    const cands = [...N.values()].filter((n) => n.stm).sort((a, b) => b.i + b.o - (a.i + a.o));
-    if (!N.has(ST.focus) || !N.get(ST.focus).stm) { ST.focus = cands[0].k; ST.exp = []; ST.col = []; ST.more = {}; save(); }
+  function chart(box, G, O) {
+    ensureCss(); use(O.key);
+    const { N, E } = G;
+    const cands = O.cands ? O.cands.map((k) => N.get(k)).filter(Boolean) : [...N.values()].filter((n) => n.stm).sort((a, b) => b.i + b.o - (a.i + a.o));
+    if (!N.size || !cands.length) { box.innerHTML = `<div class="empty">${O.empty || "ไม่มีรายการในช่วงที่กรอง"}</div>`; return; }
+    if (!cands.some((n) => n.k === ST.focus)) { ST.focus = cands[0].k; ST.exp = []; ST.col = []; ST.more = {}; save(); }
     const focus = ST.focus, L = layout(G, focus);
     /* เส้นทั้งหมด (ระบุด้วยคีย์กล่อง) — คำนวณก่อน เพื่อกำหนดความสูงกล่องตามจำนวนเส้นเข้า-ออก */
     const pk = (x, c) => (typeof x === "string" ? x : `more:${x.more}:${c}`);
@@ -193,7 +202,7 @@
       const opened = canX && pos && [...n.out.keys()].some((d) => L.parent.get(d) === k);
       return `<div class="bx ${k === focus ? "foc" : nodeType(n)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:${col}" data-bk="${esc(k)}" role="button" tabindex="0" aria-label="${esc(n.name)}">
         ${n.stm ? '<span class="ok" title="มี statement">✓</span>' : ""}${n.imp ? '<span class="nw">NEW</span>' : ""}${av}
-        <div><b title="${esc(n.name)}">${esc(n.name)}</b>${sub ? `<small>${sub}</small>` : ""}${n.stm ? `<small><span class="i">เข้า ${fmt2(n.i)}</span></small><small><span class="o">ออก ${fmt2(n.o)}</span></small>` : ""}</div>
+        <div><b title="${esc(n.name)}">${esc(n.name)}</b>${sub ? `<small>${sub}</small>` : ""}${n.stm ? `<small><span class="i">${O.inLab || "เข้า"} ${fmt2(n.i)}</span></small><small><span class="o">${O.outLab || "ออก"} ${fmt2(n.o)}</span></small>` : ""}</div>
         ${k !== focus && n.stm ? `<button type="button" class="fc" data-fc="${esc(k)}" title="ตั้งเป็นศูนย์กลาง" aria-label="ตั้ง ${esc(n.name)} เป็นศูนย์กลาง">◎</button>` : "<span></span>"}
         ${canX ? `<button type="button" class="ex" data-ex="${esc(k)}" aria-label="${opened ? "หุบ" : "คลี่"} ${esc(n.name)}">${opened ? "−" : "+"}</button>` : ""}</div>`;
     }).join("");
@@ -206,7 +215,7 @@
         <div class="g"><button type="button" class="btn sq" id="bxZo" aria-label="ย่อ">−</button><span class="z" id="bxZ"></span><button type="button" class="btn sq" id="bxZi" aria-label="ขยาย">+</button><button type="button" class="btn" id="bxFit">พอดีจอ</button><button type="button" class="btn" id="bxFs">เต็มจอ</button><button type="button" class="btn" id="bxPr">พิมพ์</button></div></div>
       <div class="bx-w" id="bxW"><div class="bx-s" id="bxS"><div class="bx-in" id="bxIn" style="width:${w}px;height:${h}px">${heads}<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${svg}</svg>${html}</div></div></div>
       <div class="bx-lg"><span><i></i>เส้นทึบ = ยอดรวม · จำนวนครั้ง</span><label><i class="d"></i><input type="checkbox" id="bxD" ${ST.dash ? "checked" : ""}> เส้นประ = โอนให้คนที่มีกล่องอยู่แล้ว ${fmt0(L.notes.dash)} คู่</label>
-        ${L.notes.big ? `<span>ไม่คลี่ให้เอง ${fmt0(L.notes.big)} คน เพราะเงินหมุนเวียนมากกว่ายอดที่รับในผังหลายเท่า กด + เพื่อคลี่</span>` : ""}<span>กล่อง ✓ = มี statement · ◎ = ตั้งเป็นศูนย์กลาง · คลิกกล่อง = ดูรายละเอียด</span></div></div>`;
+        ${L.notes.big ? `<span>ไม่คลี่ให้เอง ${fmt0(L.notes.big)} คน เพราะเงินหมุนเวียนมากกว่ายอดที่รับในผังหลายเท่า กด + เพื่อคลี่</span>` : ""}${O.note ? `<span>${O.note}</span>` : ""}<span>กล่อง ✓ = มี statement · ◎ = ตั้งเป็นศูนย์กลาง · คลิกกล่อง = ดูรายละเอียด</span></div></div>`;
     /* ซูม */
     const wrap = $("#bxW", box), inner = $("#bxIn", box), sizer = $("#bxS", box);
     const fitZ = () => Math.max(0.3, Math.min(1, (wrap.clientWidth - 8) / w));
@@ -224,7 +233,7 @@
     addEventListener("pointerup", () => { drag = null; wrap.style.cursor = ""; });
     $("#bxFs", box).onclick = async () => { const c = $("#bxCard", box); if (document.fullscreenElement) return document.exitFullscreen(); try { await c.requestFullscreen(); setTimeout(() => { if (!ST.z) setZ(fitZ()); }, 200); } catch (e) { toast("เบราว์เซอร์นี้ไม่รองรับเต็มจอ"); } };
     $("#bxPr", box).onclick = () => { const z0 = z; setZ(Math.min(1, 1050 / w)); document.body.classList.add("bx-print"); setTimeout(() => { try { window.print(); } catch (e) { } document.body.classList.remove("bx-print"); setZ(z0); }, 100); };
-    const again = () => render(box, T);
+    const again = () => chart(box, G, O);
     $("#bxF", box).onchange = (e) => { ST.focus = e.target.value; ST.exp = []; ST.col = []; ST.more = {}; save(); again(); };
     $("#bxL", box).onchange = (e) => { ST.lim = +e.target.value; ST.more = {}; save(); again(); };
     $("#bxD", box).onchange = (e) => { ST.dash = e.target.checked; save(); again(); };
@@ -238,5 +247,6 @@
     };
     box.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches(".bx")) e.target.click(); };
   }
-  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { render(box, T); } } });
+  window.BOX = { chart, newGraph };
+  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { chart(box, graph(T), { key: "cib_box" }); } } });
 })();
