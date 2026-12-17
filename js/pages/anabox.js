@@ -215,17 +215,28 @@
         <div class="g"><button type="button" class="btn sq" id="bxZo" aria-label="ย่อ">−</button><span class="z" id="bxZ"></span><button type="button" class="btn sq" id="bxZi" aria-label="ขยาย">+</button><button type="button" class="btn" id="bxFit">พอดีจอ</button><button type="button" class="btn" id="bxFs">เต็มจอ</button><button type="button" class="btn" id="bxPr">พิมพ์</button></div></div>
       <div class="bx-w" id="bxW"><div class="bx-s" id="bxS"><div class="bx-in" id="bxIn" style="width:${w}px;height:${h}px">${heads}<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${svg}</svg>${html}</div></div></div>
       <div class="bx-lg"><span><i></i>เส้นทึบ = ยอดรวม · จำนวนครั้ง</span><label><i class="d"></i><input type="checkbox" id="bxD" ${ST.dash ? "checked" : ""}> เส้นประ = โอนให้คนที่มีกล่องอยู่แล้ว ${fmt0(L.notes.dash)} คู่</label>
-        ${L.notes.big ? `<span>ไม่คลี่ให้เอง ${fmt0(L.notes.big)} คน เพราะเงินหมุนเวียนมากกว่ายอดที่รับในผังหลายเท่า กด + เพื่อคลี่</span>` : ""}${O.note ? `<span>${O.note}</span>` : ""}<span>กล่อง ✓ = มี statement · ◎ = ตั้งเป็นศูนย์กลาง · คลิกกล่อง = ดูรายละเอียด</span></div></div>`;
+        ${L.notes.big ? `<span>ไม่คลี่ให้เอง ${fmt0(L.notes.big)} คน เพราะเงินหมุนเวียนมากกว่ายอดที่รับในผังหลายเท่า กด + เพื่อคลี่</span>` : ""}${O.note ? `<span>${O.note}</span>` : ""}<span>ซูม : ล้อเมาส์ (เต็มจอ) หรือ Ctrl + ล้อเมาส์ · ลากพื้นที่ว่างเพื่อเลื่อน</span><span>กล่อง ✓ = มี statement · ◎ = ตั้งเป็นศูนย์กลาง · คลิกกล่อง = ดูรายละเอียด</span></div></div>`;
     /* ซูม */
     const wrap = $("#bxW", box), inner = $("#bxIn", box), sizer = $("#bxS", box);
     const fitZ = () => Math.max(0.3, Math.min(1, (wrap.clientWidth - 8) / w));
     let z = ST.z || fitZ();
-    const setZ = (v) => { z = Math.max(0.3, Math.min(2, v)); inner.style.transform = `scale(${z})`; sizer.style.width = w * z + "px"; sizer.style.height = h * z + "px"; $("#bxZ", box).textContent = Math.round(z * 100) + "%"; };
+    const setZ = (v) => { z = Math.max(0.2, Math.min(3, v)); inner.style.transform = `scale(${z})`; sizer.style.width = w * z + "px"; sizer.style.height = h * z + "px"; $("#bxZ", box).textContent = Math.round(z * 100) + "%"; };
     setZ(z);
     $("#bxZo", box).onclick = () => { setZ(z - 0.1); ST.z = z; save(); };
     $("#bxZi", box).onclick = () => { setZ(z + 0.1); ST.z = z; save(); };
     $("#bxFit", box).onclick = () => { ST.z = 0; save(); setZ(fitZ()); };
-    wrap.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZ(z * (e.deltaY < 0 ? 1.1 : 0.9)); ST.z = z; save(); }, { passive: false });
+    /* ล้อเมาส์ : เต็มจอ = ซูมได้เลย · ปกติ = กด Ctrl ค้างแล้วหมุน (ไม่ให้แย่งการเลื่อนหน้า) ; ซูมโดยจุดใต้เมาส์อยู่ที่เดิม */
+    const zoomAt = (nz, cx, cy) => { const r = wrap.getBoundingClientRect(), px = (wrap.scrollLeft + cx - r.left) / z, py = (wrap.scrollTop + cy - r.top) / z; setZ(nz); wrap.scrollLeft = px * z - (cx - r.left); wrap.scrollTop = py * z - (cy - r.top); ST.z = z; save(); };
+    wrap.addEventListener("wheel", (e) => {
+      const fs = document.fullscreenElement && document.fullscreenElement.contains(wrap);
+      if (!fs && !e.ctrlKey) return;
+      e.preventDefault(); zoomAt(z * Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY);
+    }, { passive: false });
+    /* นิ้วสองนิ้วบนจอสัมผัส : ถ่าง/บีบ = ซูม */
+    let pinch = null;
+    wrap.addEventListener("touchstart", (e) => { if (e.touches.length === 2) { const [a, b] = e.touches; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z }; } }, { passive: true });
+    wrap.addEventListener("touchmove", (e) => { if (!pinch || e.touches.length !== 2) return; e.preventDefault(); const [a, b] = e.touches, d = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); zoomAt(pinch.z * (d / pinch.d), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); }, { passive: false });
+    wrap.addEventListener("touchend", () => (pinch = null));
     /* ลากเพื่อเลื่อนผัง */
     let drag = null;
     wrap.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.target.closest(".bx,button")) return; drag = { x: e.clientX, y: e.clientY, l: wrap.scrollLeft, t: wrap.scrollTop }; wrap.style.cursor = "grabbing"; });

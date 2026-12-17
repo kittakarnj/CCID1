@@ -158,7 +158,7 @@
   }
   function view(el, T) {
     const box = $("#anV", el), X = window.ANA_V || {};
-    box.onclick = null; const vtb = $(".vtb", el); if (vtb) vtb.hidden = F.v === "box";   /* ผังกล่องมีปุ่มเต็มจอ / พิมพ์ ของตัวเอง */
+    box.onclick = null; const vtb = $(".vtb", el); if (vtb) vtb.style.display = F.v === "box" ? "none" : "";   /* ผังกล่องมีปุ่มเต็มจอ / พิมพ์ ของตัวเอง */
     if (X[F.v]) return X[F.v].render(box, T, el);
     if (F.v === "tx") return txView(box, T, el);
     if (F.v === "acc") return accView(box, T);
