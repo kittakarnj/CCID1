@@ -71,7 +71,7 @@ body.bx-fs{overflow:hidden}
   const fmt2 = (v) => Number(v).toLocaleString("th-TH", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
 
   /* ---------- สร้างกราฟระดับบุคคลจากรายการที่กรองแล้ว ---------- */
-  function graph(T) {
+  function graph(T, split) {
     const stmSet = new Set(T.map((t) => t.acc)), N = new Map(), E = new Map();
     const nodeOfAcc = (id) => { const a = DB.A.get(id); return a && a.owner && DB.P.get(a.owner) ? "p:" + a.owner : "a:" + id; };
     const meta = (k, name, kind) => { if (!N.has(k)) N.set(k, { k, name, kind, nos: new Set(), i: 0, o: 0, stm: false, imp: false, out: new Map(), inn: new Map() }); return N.get(k); };
@@ -86,6 +86,8 @@ body.bx-fs{overflow:hidden}
     const cpKey = (t) => {
       if (t._cp) return nodeOfAcc(t._cp);
       if (isCash(t)) return "cash";
+      /* แยกตามเลขบัญชี : บัญชีนอกคดีแต่ละเลข = 1 กล่อง (ไม่รวมตามชื่อ) */
+      if (split && t.cpNo) { const k = "x:" + (t.cpBank || "") + "|" + dg(t.cpNo); if (!N.has(k)) { const m = t.cpName && matchPerson(t.cpName), n = meta(k, t.cpName || t.cpNo, "ext"); n.bank = t.cpBank || ""; n.pid = m && DB.P.get(m.id) ? m.id : ""; } return k; }
       if (t.cpName) { const m = matchPerson(t.cpName); if (m && DB.P.get(m.id)) return "p:" + m.id; return "n:" + nameKey(t.cpName); }
       if (t.cpNo) return "n:" + dg(t.cpNo);
       return "unk";
@@ -96,14 +98,14 @@ body.bx-fs{overflow:hidden}
       const M = ensure(me, t), C = ensure(cp, t);
       M.stm = true; M.nos.add(a.no); if (a.imported) M.imp = true;
       if (t.amt > 0) M.i += t.amt; else M.o -= t.amt;
-      if (cp.startsWith("p:") || cp.startsWith("n:") || cp.startsWith("a:")) { if (t._cp) C.nos.add(DB.A.get(t._cp).no); else if (t.cpNo) C.nos.add(dg(t.cpNo)); }
+      if (/^[pnax]:/.test(cp)) { if (t._cp) C.nos.add(DB.A.get(t._cp).no); else if (t.cpNo) C.nos.add(cp.startsWith("x:") ? t.cpNo : dg(t.cpNo)); }
       if (t.amt < 0) edge(me, cp, t);
       else { if (t._cp && stmSet.has(t._cp)) continue; edge(cp, me, t); }
     }
     N.forEach((n) => { if (n.k.startsWith("p:")) DB.accounts.filter((a) => a.owner === n.k.slice(2)).forEach((a) => n.nos.add(a.no)); });
     return { N, E };
   }
-  const nodeColor = (n) => n.kind === "per" ? perColor(n.k.slice(2)) : n.kind === "cash" ? "#8D6E63" : n.kind === "unk" ? "#90A4AE" : n.kind === "acc" ? "#546E7A" : "#C9A227";
+  const nodeColor = (n) => n.pid ? perColor(n.pid) : n.kind === "per" ? perColor(n.k.slice(2)) : n.kind === "cash" ? "#8D6E63" : n.kind === "unk" ? "#90A4AE" : n.kind === "acc" ? "#546E7A" : "#C9A227";
   const nodeType = (n) => n.kind === "cash" ? "t-cash" : n.kind === "unk" ? "t-unk" : n.kind === "ext" ? "t-ext" : n.kind === "per" && suspectish(n.k.slice(2)) && DB.P.get(n.k.slice(2)).role === "ผู้ต้องหา" ? "t-sus" : n.stm ? "t-stm" : "t-ext";
 
   /* ---------- จัดวาง ---------- */
@@ -196,10 +198,10 @@ body.bx-fs{overflow:hidden}
     /* กล่อง */
     const html = [...pos.entries()].map(([k, p]) => {
       if (p.more) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-more="${esc(p.more.more)}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">+</span><div><b>อีก ${fmt0(p.more.n)} ราย</b><small>${fmtB(p.more.v)} บาท · กด = แสดงเพิ่ม</small></div></div>`;
-      const n = p.n, col = k === focus ? "#6A1B9A" : nodeColor(n), pid = n.kind === "per" ? n.k.slice(2) : "", per = pid && DB.P.get(pid);
+      const n = p.n, col = k === focus ? "#6A1B9A" : nodeColor(n), pid = n.kind === "per" ? n.k.slice(2) : n.pid || "", per = pid && DB.P.get(pid);
       const av = per ? faceHTML(per, "av") : n.kind === "cash" ? `<span class="av ic" style="font-size:20px">฿</span>` : n.kind === "unk" ? `<span class="av ic">—</span>` : `<span class="av" style="background:${col}">${esc(initial(n.name))}</span>`;
       const cnt = [...n.inn.values(), ...n.out.values()].reduce((s, e) => s + e.n, 0);
-      const sub = n.kind === "cash" ? `${fmt0(cnt)} ครั้ง` : (n.nos.size > 1 ? `${fmt0(n.nos.size)} บัญชี` : n.nos.size ? esc([...n.nos][0]) : n.kind === "ext" ? "บัญชีนอกคดี" : "") + (!n.stm && cnt ? ` · ${fmt0(cnt)} ครั้ง` : "");
+      const sub = n.kind === "cash" ? `${fmt0(cnt)} ครั้ง` : (n.nos.size > 1 ? `${fmt0(n.nos.size)} บัญชี` : n.nos.size ? esc((n.bank ? n.bank + " " : "") + [...n.nos][0]) : n.kind === "ext" ? "บัญชีนอกคดี" : "") + (!n.stm && cnt ? ` · ${fmt0(cnt)} ครั้ง` : "");
       const canX = n.stm && k !== focus && p.c >= 2 && n.out.size;
       const opened = canX && pos && [...n.out.keys()].some((d) => L.parent.get(d) === k);
       return `<div class="bx ${k === focus ? "foc" : nodeType(n)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:${col}" data-bk="${esc(k)}" role="button" tabindex="0" aria-label="${esc(n.name)}">
@@ -213,6 +215,7 @@ body.bx-fs{overflow:hidden}
     const opts = cands.map((n) => `<option value="${esc(n.k)}" ${n.k === focus ? "selected" : ""}>${esc(short(n.name, 40))} · เข้า ${fmtK(n.i)}</option>`).join("");
     box.innerHTML = `<div class="bx-card" id="bxCard">
       <div class="bx-tb"><div class="g"><label class="muted" for="bxF" style="font-size:.88rem">ศูนย์กลาง</label><select id="bxF">${opts}</select>
+        ${O.rebuild ? `<select id="bxSp" aria-label="การรวมกล่อง"><option value="1" ${ST.split !== false ? "selected" : ""}>บัญชีนอกคดี : แยกตามเลขบัญชี</option><option value="0" ${ST.split === false ? "selected" : ""}>บัญชีนอกคดี : รวมตามชื่อ</option></select>` : ""}
         <select id="bxL" aria-label="จำนวนกล่องต่อแถว">${[6, 10, 15, 25, 50].map((v) => `<option value="${v}" ${v === ST.lim ? "selected" : ""}>${v} กล่องต่อแถว</option>`).join("")}</select></div>
         <div class="g"><button type="button" class="btn sq" id="bxZo" aria-label="ย่อ">−</button><span class="z" id="bxZ"></span><button type="button" class="btn sq" id="bxZi" aria-label="ขยาย">+</button><button type="button" class="btn" id="bxFit">พอดีจอ</button><button type="button" class="btn ${document.body.classList.contains("bx-fs") ? "pri" : ""}" id="bxFs">${document.body.classList.contains("bx-fs") ? "ออกจากเต็มจอ" : "เต็มจอ"}</button><button type="button" class="btn" id="bxPr">พิมพ์</button></div></div>
       <div class="bx-w" id="bxW"><div class="bx-s" id="bxS"><div class="bx-in" id="bxIn" style="width:${w}px;height:${h}px">${heads}<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${svg}</svg>${html}</div></div></div>
@@ -254,6 +257,7 @@ body.bx-fs{overflow:hidden}
     $("#bxPr", box).onclick = () => { const z0 = z; setZ(Math.min(1, 1050 / w)); document.body.classList.add("bx-print"); setTimeout(() => { try { window.print(); } catch (e) { } document.body.classList.remove("bx-print"); setZ(z0); }, 100); };
     const again = () => chart(box, G, O);
     $("#bxF", box).onchange = (e) => { ST.focus = e.target.value; ST.exp = []; ST.col = []; ST.more = {}; save(); again(); };
+    if ($("#bxSp", box)) $("#bxSp", box).onchange = (e) => { ST.split = e.target.value === "1"; ST.exp = []; ST.col = []; ST.more = {}; save(); O.rebuild(); };
     $("#bxL", box).onchange = (e) => { ST.lim = +e.target.value; ST.more = {}; save(); again(); };
     $("#bxD", box).onchange = (e) => { ST.dash = e.target.checked; save(); again(); };
     const center = () => { const p = pos.get(focus); wrap.scrollTop = Math.max(0, (p.y + p.h / 2) * z - wrap.clientHeight / 2); };
@@ -277,7 +281,7 @@ body.bx-fs{overflow:hidden}
     const accLab = (g) => { const t = g.t0; if (t._cp) { const a = DB.A.get(t._cp); return `${bankChip(a.bank)} <b>${esc(a.no)}</b> ${esc(accName(a))}`; } if (k === "cash") return `<b>ถอนเงินสด</b>`; return t.cpNo || t.cpBank ? `${t.cpBank ? bankChip(t.cpBank) : ""} <b>${esc(t.cpNo || "ไม่ทราบเลขบัญชี")}</b> ${esc(t.cpName || "")}` : `<b>ไม่ทราบเลขบัญชี</b> ${esc(t.cpName || "")}`; };
     const groups = [...G.values()].sort((a, b) => b.i + b.o - (a.i + a.o));
     const tot = groups.reduce((s, g) => s + g.i + g.o, 0);
-    const per = k.startsWith("p:") ? k.slice(2) : "";
+    const per = k.startsWith("p:") ? k.slice(2) : n.pid || "";
     openModal(n.name, `${per ? `<p style="margin:0 0 10px"><button type="button" class="btn pri" data-open-per="${per}">เปิดหน้าบุคคล</button></p>` : ""}
       <p class="muted" style="margin:0 0 12px">${k === "cash" ? "" : `${fmt0(groups.length)} บัญชี · `}${fmt0(T.length)} ครั้ง · รวม <b class="num">${fmtB(tot)}</b> บาท</p>
       ${groups.map((g) => `<section style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px">
@@ -285,5 +289,5 @@ body.bx-fs{overflow:hidden}
         <div class="scroll"><table class="tbl" style="margin-top:6px"><thead><tr><th>วันเวลา</th><th>${k === "cash" ? "ถอนจากบัญชี" : "ทิศทาง"}</th><th class="r">จำนวนเงิน (บาท)</th><th>ช่องทาง / สถานที่</th></tr></thead><tbody>${g.L.map((t) => { const a = DB.A.get(t.acc); return `<tr class="click" data-txid="${t.id}"><td class="num">${esc(dtTh(t.dt))}</td><td>${k === "cash" ? "" : t.amt > 0 ? "โอนให้ → " : "รับจาก ← "}${esc(accName(a))} <span class="muted">${esc(a.no)}</span></td><td class="r num"><b>${fmtB(Math.abs(t.amt))}</b></td><td class="muted">${esc([t.ch, t.loc].filter(Boolean).join(" · "))}</td></tr>`; }).join("")}</tbody></table></div></section>`).join("")}`, "xl");
   }
   window.BOX = { chart, newGraph };
-  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { chart(box, graph(T), { key: "cib_box" }); } } });
+  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { const run = () => { use("cib_box"); chart(box, graph(T, ST.split !== false), { key: "cib_box", rebuild: run }); }; run(); } } });
 })();
