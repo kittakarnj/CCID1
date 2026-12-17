@@ -231,7 +231,8 @@ body.bx-fs{overflow:hidden}
     wrap.addEventListener("wheel", (e) => {
       const fs = document.body.classList.contains("bx-fs");
       if (!fs && !e.ctrlKey) return;
-      e.preventDefault(); zoomAt(z * Math.pow(1.0015, -e.deltaY), e.clientX, e.clientY);
+      e.preventDefault(); const d = Math.max(-1, Math.min(1, -e.deltaY / 100));   /* ล้อ 1 ครั้ง = 5% (ทัชแพดหมุนละเอียดก็ซูมละเอียดตาม) */
+      zoomAt(z * (1 + 0.05 * d), e.clientX, e.clientY);
     }, { passive: false });
     /* นิ้วสองนิ้วบนจอสัมผัส : ถ่าง/บีบ = ซูม */
     let pinch = null;
