@@ -56,7 +56,7 @@ body.bx-fs{overflow:hidden}
   /* สถานะแยกตามหน้าที่ใช้ผัง (วิเคราะห์เส้นเงิน / ไล่เงินเรียงกรรม) */
   const STATES = {};
   let ST, save;
-  const use = (key) => { if (!STATES[key]) STATES[key] = Object.assign({ focus: "", lim: 10, exp: [], col: [], dash: true, z: 0 }, LS.get(key, {})); ST = STATES[key]; save = () => LS.set(key, ST); };
+  const use = (key) => { if (!STATES[key]) { STATES[key] = Object.assign({ focus: "", lim: 25, exp: [], col: [], dash: true, z: 0 }, LS.get(key, {})); if (!STATES[key].v2) { STATES[key].lim = 25; STATES[key].moreL = 0; STATES[key].more = {}; STATES[key].v2 = 1; } }   /* ค่าเริ่มต้น 25 กล่องต่อแถว */ ST = STATES[key]; save = () => LS.set(key, ST); };
   /* กราฟเปล่า สำหรับหน้าอื่นที่สร้างเส้นเอง : mk(k, name, kind) · ed(s, d, v, ids, tag) — n = จำนวน tag ที่ต่างกัน (เช่น เลขกรรม) */
   function newGraph() {
     const N = new Map(), E = new Map();
@@ -121,7 +121,7 @@ body.bx-fs{overflow:hidden}
     const byName = (L, key) => { const g = new Map(); L.forEach((e) => { const nm = nameKey(N.get(e[key]).name); if (!g.has(nm)) g.set(nm, []); g.get(nm).push(e); }); return [...g.values()].flat(); };   /* ชื่อเดียวกันอยู่ติดกัน เรียงตามยอดสูงสุดของกลุ่ม */
     byName(ins.slice(0, lim), "s").forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
     if (ins.length > lim) { const r = ins.slice(lim); cols[0].push({ more: "L", n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), to: focus }); }
-    if (ST.moreL) cols[0].push({ less: "L", n: Math.min(ins.length, lim) - ST.lim });
+    if (ST.moreL) cols[0].push({ less: "L", n: Math.min(ins.length, lim) - ST.lim, base: ST.lim });
     /* ขวา : คลี่ทีละแถว */
     let c = 1, frontier = [focus], parent = new Map();
     while (frontier.length && c < 9) {
@@ -135,7 +135,7 @@ body.bx-fs{overflow:hidden}
         const L = pk === focus ? lim + 2 : Math.max(6, lim - 2), show = mine.slice(0, (ST.more && ST.more[pk]) || L);
         byName(show, "d").forEach((e) => { place.set(e.d, c + 1); parent.set(e.d, pk); next.push(e.d); tree.add(e.k); });
         if (mine.length > show.length) { const r = mine.slice(show.length); next.push({ more: pk, n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), from: pk }); }
-        if (ST.more && ST.more[pk]) next.push({ less: pk, n: show.length - Math.min(mine.length, L) });
+        if (ST.more && ST.more[pk]) next.push({ less: pk, n: show.length - Math.min(mine.length, L), base: L });
       }
       if (!next.length) break;
       cols[c + 1] = next; frontier = next.filter((x) => typeof x === "string"); c++;
@@ -203,7 +203,7 @@ body.bx-fs{overflow:hidden}
     });
     /* กล่อง */
     const html = [...pos.entries()].map(([k, p]) => {
-      if (p.more && p.more.less) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-less="${esc(p.more.less)}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">−</span><div><b>ย่อกลับ</b><small>ซ่อน ${fmt0(Math.max(0, p.more.n))} กล่องที่แสดงเพิ่ม</small></div></div>`;
+      if (p.more && p.more.less) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-less="${esc(p.more.less)}" data-base="${p.more.base || 0}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">−</span><div><b>ย่อลง ${fmt0(Math.min(10, Math.max(0, p.more.n)))} กล่อง</b><small>กดจนเหลือ ${fmt0(p.more.base)} กล่องเท่าตอนแรก</small></div></div>`;
       if (p.more) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-more="${esc(p.more.more)}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">+</span><div><b>อีก ${fmt0(p.more.n)} ราย</b><small>${fmtB(p.more.v)} บาท · กด = แสดงเพิ่ม</small></div></div>`;
       const n = p.n, col = k === focus ? "#6A1B9A" : nodeColor(n), pid = n.kind === "per" ? n.k.slice(2) : n.pid || "", per = pid && DB.P.get(pid);
       const av = per ? faceHTML(per, "av") : n.kind === "cash" ? `<span class="av ic" style="font-size:20px">฿</span>` : n.kind === "unk" ? `<span class="av ic">—</span>` : `<span class="av" style="background:${col}">${esc(initial(n.name))}</span>`;
@@ -223,7 +223,7 @@ body.bx-fs{overflow:hidden}
     box.innerHTML = `<div class="bx-card" id="bxCard">
       <div class="bx-tb"><div class="g"><label class="muted" for="bxF" style="font-size:.88rem">ศูนย์กลาง</label><select id="bxF">${opts}</select>
         ${O.rebuild ? `<select id="bxSp" aria-label="การรวมกล่อง"><option value="1" ${ST.split !== false ? "selected" : ""}>บัญชีนอกคดี : แยกตามเลขบัญชี</option><option value="0" ${ST.split === false ? "selected" : ""}>บัญชีนอกคดี : รวมตามชื่อ</option></select>` : ""}
-        <select id="bxL" aria-label="จำนวนกล่องต่อแถว">${[6, 10, 15, 25, 50].map((v) => `<option value="${v}" ${v === ST.lim ? "selected" : ""}>${v} กล่องต่อแถว</option>`).join("")}</select></div>
+        <select id="bxL" aria-label="จำนวนกล่องต่อแถว">${[10, 25, 50, 100].map((v) => `<option value="${v}" ${v === ST.lim ? "selected" : ""}>${v} กล่องต่อแถว</option>`).join("")}</select></div>
         <div class="g"><button type="button" class="btn sq" id="bxZo" aria-label="ย่อ">−</button><span class="z" id="bxZ"></span><button type="button" class="btn sq" id="bxZi" aria-label="ขยาย">+</button><button type="button" class="btn" id="bxFit">พอดีจอ</button><button type="button" class="btn ${document.body.classList.contains("bx-fs") ? "pri" : ""}" id="bxFs">${document.body.classList.contains("bx-fs") ? "ออกจากเต็มจอ" : "เต็มจอ"}</button><button type="button" class="btn" id="bxPr">พิมพ์</button></div></div>
       <div class="bx-w" id="bxW"><div class="bx-s" id="bxS"><div class="bx-in" id="bxIn" style="width:${w}px;height:${h}px">${heads}<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${svg}</svg>${html}</div></div></div>
       <div class="bx-lg"><span><i></i>เส้นทึบ = ยอดรวม · จำนวนครั้ง</span><label><i class="d"></i><input type="checkbox" id="bxD" ${ST.dash ? "checked" : ""}> เส้นประ = โอนให้คนที่มีกล่องอยู่แล้ว ${fmt0(L.notes.dash)} คู่</label>
@@ -272,7 +272,7 @@ body.bx-fs{overflow:hidden}
     box.onclick = (e) => {
       const f = e.target.closest("[data-fc]"); if (f) { e.stopPropagation(); ST.focus = f.dataset.fc; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); toast("เปลี่ยนศูนย์กลางแล้ว"); return again(); }
       const x = e.target.closest("[data-ex]"); if (x) { e.stopPropagation(); const k = x.dataset.ex, open = x.textContent.trim() === "−"; ST.exp = ST.exp.filter((y) => y !== k); ST.col = ST.col.filter((y) => y !== k); (open ? ST.col : ST.exp).push(k); save(); return again(); }
-      const ls = e.target.closest("[data-less]"); if (ls) { const k = ls.dataset.less; if (k === "L") ST.moreL = 0; else if (ST.more) delete ST.more[k]; save(); return again(); }
+      const ls = e.target.closest("[data-less]"); if (ls) { const k = ls.dataset.less; if (k === "L") ST.moreL = Math.max(0, (ST.moreL || 0) - 10); else if (ST.more) { const lb = +ls.dataset.base || 0; ST.more[k] -= 10; if (ST.more[k] <= lb) delete ST.more[k]; } save(); return again(); }
       const m = e.target.closest("[data-more]"); if (m) { const k = m.dataset.more; if (k === "L") ST.moreL = (ST.moreL || 0) + 10; else { ST.more = ST.more || {}; ST.more[k] = ((ST.more[k]) || Math.max(6, ST.lim - 2)) + 10; } save(); return again(); }
       const b = e.target.closest("[data-bk]"); if (b) { const k = b.dataset.bk, n = N.get(k); if (k.startsWith("p:") && n.stm) showPerson(k.slice(2)); else if (k.startsWith("a:") && n.stm) showAccount(k.slice(2)); else txByAcc(n, k); }
     };
