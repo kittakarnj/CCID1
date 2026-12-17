@@ -198,7 +198,8 @@ body.bx-fs{overflow:hidden}
       if (p.more) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-more="${esc(p.more.more)}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">+</span><div><b>อีก ${fmt0(p.more.n)} ราย</b><small>${fmtB(p.more.v)} บาท · กด = แสดงเพิ่ม</small></div></div>`;
       const n = p.n, col = k === focus ? "#6A1B9A" : nodeColor(n), pid = n.kind === "per" ? n.k.slice(2) : "", per = pid && DB.P.get(pid);
       const av = per ? faceHTML(per, "av") : n.kind === "cash" ? `<span class="av ic" style="font-size:20px">฿</span>` : n.kind === "unk" ? `<span class="av ic">—</span>` : `<span class="av" style="background:${col}">${esc(initial(n.name))}</span>`;
-      const sub = n.kind === "cash" ? `${fmt0([...n.inn.values()].reduce((s, e) => s + e.n, 0))} ครั้ง` : n.nos.size > 1 ? `${fmt0(n.nos.size)} บัญชี` : n.nos.size ? esc([...n.nos][0]) : n.kind === "ext" ? "บัญชีนอกคดี" : "";
+      const cnt = [...n.inn.values(), ...n.out.values()].reduce((s, e) => s + e.n, 0);
+      const sub = n.kind === "cash" ? `${fmt0(cnt)} ครั้ง` : (n.nos.size > 1 ? `${fmt0(n.nos.size)} บัญชี` : n.nos.size ? esc([...n.nos][0]) : n.kind === "ext" ? "บัญชีนอกคดี" : "") + (!n.stm && cnt ? ` · ${fmt0(cnt)} ครั้ง` : "");
       const canX = n.stm && k !== focus && p.c >= 2 && n.out.size;
       const opened = canX && pos && [...n.out.keys()].some((d) => L.parent.get(d) === k);
       return `<div class="bx ${k === focus ? "foc" : nodeType(n)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:${col}" data-bk="${esc(k)}" role="button" tabindex="0" aria-label="${esc(n.name)}">
@@ -261,13 +262,28 @@ body.bx-fs{overflow:hidden}
       const f = e.target.closest("[data-fc]"); if (f) { e.stopPropagation(); ST.focus = f.dataset.fc; ST.exp = []; ST.col = []; ST.more = {}; save(); toast("เปลี่ยนศูนย์กลางแล้ว"); return again(); }
       const x = e.target.closest("[data-ex]"); if (x) { e.stopPropagation(); const k = x.dataset.ex, open = x.textContent.trim() === "−"; ST.exp = ST.exp.filter((y) => y !== k); ST.col = ST.col.filter((y) => y !== k); (open ? ST.col : ST.exp).push(k); save(); return again(); }
       const m = e.target.closest("[data-more]"); if (m) { const k = m.dataset.more; if (k === "L") ST.lim = ST.lim + 10; else { ST.more = ST.more || {}; ST.more[k] = ((ST.more[k]) || Math.max(6, ST.lim - 2)) + 10; } save(); return again(); }
-      const b = e.target.closest("[data-bk]"); if (b) { const k = b.dataset.bk; if (k.startsWith("p:")) showPerson(k.slice(2)); else if (k.startsWith("a:")) showAccount(k.slice(2)); else { const n = N.get(k); const ids = [...n.inn.values(), ...n.out.values()].flatMap((e2) => e2.ids); openModal(n.name, `<p class="muted">${fmt0(ids.length)} รายการ · ${n.nos.size ? "เลขบัญชี " + esc([...n.nos].join(", ")) : ""}</p>${txTable(ids.map((id) => DB.T.get(id)).filter(Boolean).slice(0, 300), true)}`, "xl"); } }
+      const b = e.target.closest("[data-bk]"); if (b) { const k = b.dataset.bk, n = N.get(k); if (k.startsWith("p:") && n.stm) showPerson(k.slice(2)); else if (k.startsWith("a:") && n.stm) showAccount(k.slice(2)); else txByAcc(n, k); }
     };
     box.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches(".bx")) e.target.click(); };
   }
   /* ออกจากเต็มจอด้วย Esc / ปุ่มของเบราว์เซอร์ / เปลี่ยนหน้า → คืนกรอบผังกลับที่เดิม */
   document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("bx-fs")) { document.body.classList.remove("bx-fs"); const b = $("#bxFs"); if (b) { b.textContent = "เต็มจอ"; b.classList.remove("pri"); } } });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("bx-fs") && !document.fullscreenElement && $("#modal").hidden) { const b = $("#bxFs"); if (b) b.click(); } });
+  /* รายการของกล่องหนึ่ง แยกตามบัญชีของคู่โอน : แต่ละบัญชีแสดงทุกยอดพร้อมวันเวลา */
+  function txByAcc(n, k) {
+    const ids = [...new Set([...n.inn.values(), ...n.out.values()].flatMap((e) => e.ids))], T = ids.map((id) => DB.T.get(id)).filter(Boolean).sort((a, b) => (a.dt < b.dt ? -1 : 1));
+    const G = new Map();
+    T.forEach((t) => { const ak = t._cp ? t._cp : [t.cpBank || "", dg(t.cpNo)].join("|"); if (!G.has(ak)) G.set(ak, { t0: t, L: [], i: 0, o: 0 }); const g = G.get(ak); g.L.push(t); t.amt > 0 ? (g.i += t.amt) : (g.o -= t.amt); });   /* i = คู่โอนโอนเข้าบัญชีในคดี · o = คู่โอนได้รับจากบัญชีในคดี */
+    const accLab = (g) => { const t = g.t0; if (t._cp) { const a = DB.A.get(t._cp); return `${bankChip(a.bank)} <b>${esc(a.no)}</b> ${esc(accName(a))}`; } if (k === "cash") return `<b>ถอนเงินสด</b>`; return t.cpNo || t.cpBank ? `${t.cpBank ? bankChip(t.cpBank) : ""} <b>${esc(t.cpNo || "ไม่ทราบเลขบัญชี")}</b> ${esc(t.cpName || "")}` : `<b>ไม่ทราบเลขบัญชี</b> ${esc(t.cpName || "")}`; };
+    const groups = [...G.values()].sort((a, b) => b.i + b.o - (a.i + a.o));
+    const tot = groups.reduce((s, g) => s + g.i + g.o, 0);
+    const per = k.startsWith("p:") ? k.slice(2) : "";
+    openModal(n.name, `${per ? `<p style="margin:0 0 10px"><button type="button" class="btn pri" data-open-per="${per}">เปิดหน้าบุคคล</button></p>` : ""}
+      <p class="muted" style="margin:0 0 12px">${k === "cash" ? "" : `${fmt0(groups.length)} บัญชี · `}${fmt0(T.length)} ครั้ง · รวม <b class="num">${fmtB(tot)}</b> บาท</p>
+      ${groups.map((g) => `<section style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px">
+        <div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between"><span>${accLab(g)}</span><span class="muted" style="font-size:.88rem">${fmt0(g.L.length)} ครั้ง${g.i ? ` · โอนเข้าบัญชีในคดี <b class="num" style="color:#1565C0">${fmtB(g.i)}</b>` : ""}${g.o ? ` · ได้รับจากบัญชีในคดี <b class="num" style="color:#B3261E">${fmtB(g.o)}</b>` : ""}</span></div>
+        <div class="scroll"><table class="tbl" style="margin-top:6px"><thead><tr><th>วันเวลา</th><th>${k === "cash" ? "ถอนจากบัญชี" : "ทิศทาง"}</th><th class="r">จำนวนเงิน (บาท)</th><th>ช่องทาง / สถานที่</th></tr></thead><tbody>${g.L.map((t) => { const a = DB.A.get(t.acc); return `<tr class="click" data-txid="${t.id}"><td class="num">${esc(dtTh(t.dt))}</td><td>${k === "cash" ? "" : t.amt > 0 ? "โอนให้ → " : "รับจาก ← "}${esc(accName(a))} <span class="muted">${esc(a.no)}</span></td><td class="r num"><b>${fmtB(Math.abs(t.amt))}</b></td><td class="muted">${esc([t.ch, t.loc].filter(Boolean).join(" · "))}</td></tr>`; }).join("")}</tbody></table></div></section>`).join("")}`, "xl");
+  }
   window.BOX = { chart, newGraph };
   window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { chart(box, graph(T), { key: "cib_box" }); } } });
 })();
