@@ -3,7 +3,7 @@
    หน้าเมนูแต่ละหน้าอยู่ใน js/pages/<id>.js และลงทะเบียนด้วย reg(id, { render(el, opt) }) */
 "use strict";
 const CFG = Object.assign({ appName: "ระบบข้อมูลคดี", dataFile: "data.enc", rememberDays: 7, idleLockMin: 30, guardUrl: "", demoHint: false }, window.CIB_CONFIG || {});
-const APP_VER = "0.16 · เริ่มคดีใหม่ · ตั้งค่าคดี · คู่มือ";
+const APP_VER = "0.17 · ผังเส้นเงินแบบกล่อง · พื้นขาว";
 /* หลายคดีในเว็บเดียว : ลิงก์ index.html?c=<รหัสคดี> → ไฟล์ data-<รหัสคดี>.enc + โฟลเดอร์ files/<รหัสคดี>/ ; ไม่มี ?c= = data.enc (คดีหลัก)
    ค่าที่จำในเครื่อง (localStorage / sessionStorage / จดจำรหัส) แยกตามรหัสคดี ไม่ปนกัน */
 const CASE = (new URLSearchParams(location.search).get("c") || "").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 40);
@@ -298,15 +298,18 @@ function renderQ(raw) {
 }
 
 /* ---------- ตั้งค่า · ล็อก · ออกจากระบบ ---------- */
-const PREF = Object.assign({ font: 16, idle: CFG.idleLockMin }, LS.get("cib_prefs", {}));
-function applyPrefs() { document.documentElement.style.setProperty("--fs", PREF.font + "px"); idleArm(); }
+const PREF = Object.assign({ font: 16, idle: CFG.idleLockMin, theme: "light" }, LS.get("cib_prefs", {}));
+function applyTheme() { const r = document.documentElement; if (PREF.theme === "auto") delete r.dataset.theme; else r.dataset.theme = PREF.theme || "light"; }
+applyTheme();
+function applyPrefs() { document.documentElement.style.setProperty("--fs", PREF.font + "px"); applyTheme(); idleArm(); }
 function openPrefs() {
-  $("#pfFont").value = String(PREF.font); $("#pfIdle").value = String(PREF.idle);
+  $("#pfFont").value = String(PREF.font); $("#pfTheme").value = PREF.theme || "light"; $("#pfIdle").value = String(PREF.idle);
   const u = LS.get("cib_rem_until"); $("#pfRem").textContent = u && u > Date.now() ? "จดจำรหัสถึง " + new Date(u).toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "2-digit" }) : "ไม่ได้จดจำรหัส";
   $("#pfVer").textContent = `รุ่นระบบ ${APP_VER} · ข้อมูล ณ ${dtTh(DB.made || "")}`;
   openOv($("#prefs"));
 }
 function prefsInit() {
+  $("#pfTheme").onchange = (e) => { PREF.theme = e.target.value; LS.set("cib_prefs", PREF); applyTheme(); };
   $("#pfFont").onchange = (e) => { PREF.font = +e.target.value; LS.set("cib_prefs", PREF); applyPrefs(); };
   $("#pfIdle").onchange = (e) => { PREF.idle = +e.target.value; LS.set("cib_prefs", PREF); applyPrefs(); toast("บันทึกแล้ว"); };
   $("#pfLock").onclick = () => { closeOv($("#prefs")); lock(); };

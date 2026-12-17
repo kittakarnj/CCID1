@@ -1,0 +1,242 @@
+/* ผังเส้นเงินแบบกล่อง "คลี่ไปทางขวา" (หน้า วิเคราะห์เส้นเงิน → แท็บแรก)
+   ซ้าย = ผู้โอนเข้ามา · กลาง = บุคคลศูนย์กลาง · ขวา = ผู้รับเงินทีละแถว กด + คลี่ต่อได้ทุกทอด
+   - 1 ชื่อ = 1 กล่อง (รวมทุกบัญชีของบุคคล) ; คู่โอนนอกคดีรวมตามชื่อ ; ถอนเงินสด = กล่องเดียว
+   - เส้น = ยอดรวม · จำนวนครั้ง ; เส้นประ = โอนให้คนที่มีกล่องอยู่แล้วในผัง (ไม่สร้างกล่องซ้ำ)
+   - คลี่ให้เองแถวแรก ยกเว้นคนที่เงินหมุนเวียนมากกว่ายอดที่รับในผัง 3 เท่าขึ้นไป (กด + เพื่อคลี่)
+   - คู่บัญชีที่มี statement ทั้งสองฝั่ง นับจากฝั่งผู้โอนครั้งเดียว ไม่บวกซ้ำ
+   - พื้นหลังขาวเสมอ (อ่านง่าย พิมพ์ได้) ซูม / พอดีจอ / เต็มจอ / พิมพ์ */
+"use strict";
+(() => {
+  const CSS = `
+.bx-tb{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.bx-tb .g{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.bx-tb select{min-height:40px;padding:5px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:15px;max-width:min(100%,320px)}
+.bx-tb .z{min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums;color:var(--mut)}
+.bx-tb .btn.sq{min-width:40px;padding:0 10px}
+.bx-card{display:grid;gap:10px}
+.bx-card:fullscreen{background:#fff;padding:12px;grid-template-rows:auto minmax(0,1fr) auto}
+.bx-card:fullscreen .bx-w{height:auto}
+.bx-w{color-scheme:light;background:#fff;border:1px solid #DCE2EA;border-radius:12px;overflow:auto;height:min(76vh,900px);position:relative;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}
+.bx-s{position:relative}
+.bx-in{position:absolute;left:0;top:0;transform-origin:0 0}
+.bx-in svg{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
+.bx-in svg text{font-family:"Sarabun",sans-serif;font-size:12.5px;fill:#22324A;paint-order:stroke;stroke:#fff;stroke-width:4px;stroke-linejoin:round;font-variant-numeric:tabular-nums}
+.bx-in svg .dl{fill:#6A7A90;font-size:11.5px}
+.bx-hd{position:absolute;font:700 14px/1 "Sarabun",sans-serif;color:#5B6B7F;white-space:nowrap}
+.bx{position:absolute;display:grid;grid-template-columns:40px minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 8px 7px 10px;border-radius:12px;background:#fff;border:2px solid var(--c);box-shadow:0 1px 3px rgba(16,32,56,.12);color:#16202E;font-family:"Sarabun",sans-serif;cursor:pointer;overflow:visible}
+.bx.t-ext{background:#FFF9E3;border-color:#E9C46A}
+.bx.t-stm{background:#F2FAF4}
+.bx.t-sus{background:#FFF4F3}
+.bx.t-cash,.bx.t-unk{background:#F4F6F9;border-color:#B8C3D1}
+.bx.t-more{background:#fff;border:2px dashed #9AA8BA;grid-template-columns:40px minmax(0,1fr)}
+.bx.foc{border-width:3px;background:#fff;box-shadow:0 0 0 4px rgba(106,27,154,.12),0 2px 8px rgba(16,32,56,.15)}
+.bx:hover{box-shadow:0 0 0 3px rgba(0,38,77,.12),0 2px 8px rgba(16,32,56,.15)}
+.bx .av{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--c);color:#fff;font-weight:800;font-size:17px;overflow:hidden;flex:none}
+.bx .av.ic{background:#E8EDF3;color:#5B6B7F;border-radius:10px}
+.bx .av img{width:100%;height:100%;object-fit:cover}
+.bx b{display:block;font-size:15px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bx small{display:block;font-size:12.5px;color:#5B6B7F;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bx .i{color:#1565C0;font-weight:700}.bx .o{color:#B3261E;font-weight:700}
+.bx .ok{position:absolute;left:-7px;top:-7px;width:18px;height:18px;border-radius:50%;background:#2E7D32;color:#fff;font-size:11px;display:grid;place-items:center;border:2px solid #fff}
+.bx .nw{position:absolute;right:10px;top:-9px;background:#C62828;color:#fff;font-size:10px;font-weight:800;padding:1px 6px;border-radius:8px;letter-spacing:.04em}
+.bx .ex,.bx .fc{width:30px;height:30px;border-radius:50%;border:2px solid var(--c);background:#fff;color:var(--c);font:800 18px/1 "Sarabun",sans-serif;display:grid;place-items:center;cursor:pointer;padding:0}
+.bx .ex{position:absolute;right:-17px;top:50%;transform:translateY(-50%)}
+.bx .fc{width:26px;height:26px;font-size:14px;border-color:#B8C3D1;color:#5B6B7F}
+.bx .ex:hover,.bx .fc:hover{background:var(--c);color:#fff;border-color:var(--c)}
+.bx-lg{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:.88rem;color:var(--mut)}
+.bx-lg i{display:inline-block;width:26px;height:0;border-top:2px solid #5B6B7F;vertical-align:middle;margin-right:6px}
+.bx-lg i.d{border-top-style:dashed}
+.bx-lg label{display:flex;gap:6px;align-items:center;min-height:36px;cursor:pointer}
+@media print{body.bx-print #app>*:not(#col),body.bx-print #col>*:not(#main),body.bx-print .rp-hide,body.bx-print .bx-tb,body.bx-print .an-f,body.bx-print .vt{display:none!important}
+  body.bx-print .bx-w{height:auto;overflow:visible;border:0}body.bx-print .bx,body.bx-print .bx-w{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+`;
+  let css = false;
+  const ensureCss = () => { if (css) return; css = true; const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st); };
+  const ST = Object.assign({ focus: "", lim: 10, exp: [], col: [], dash: true, z: 0 }, LS.get("cib_box", {}));
+  const save = () => LS.set("cib_box", ST);
+  const isCash = (t) => /ถอนเงินสด|ATM/.test(t.ch || "");
+  const dg = (s) => String(s || "").replace(/\D/g, "");
+  const W = 268, GAP = 250, PAD = 34, TOP = 56, VG = 12;
+  const short = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + "…" : String(s));
+  const fmt2 = (v) => Number(v).toLocaleString("th-TH", { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 });
+
+  /* ---------- สร้างกราฟระดับบุคคลจากรายการที่กรองแล้ว ---------- */
+  function graph(T) {
+    const stmSet = new Set(T.map((t) => t.acc)), N = new Map(), E = new Map();
+    const nodeOfAcc = (id) => { const a = DB.A.get(id); return a && a.owner && DB.P.get(a.owner) ? "p:" + a.owner : "a:" + id; };
+    const meta = (k, name, kind) => { if (!N.has(k)) N.set(k, { k, name, kind, nos: new Set(), i: 0, o: 0, stm: false, imp: false, out: new Map(), inn: new Map() }); return N.get(k); };
+    const ensure = (k, t) => {
+      if (N.has(k)) return N.get(k);
+      if (k.startsWith("p:")) { const p = DB.P.get(k.slice(2)); return meta(k, p.name, "per"); }
+      if (k.startsWith("a:")) { const a = DB.A.get(k.slice(2)); return meta(k, accName(a) || a.no, "acc"); }
+      if (k === "cash") return meta(k, "ถอนเงินสด", "cash");
+      if (k === "unk") return meta(k, "ไม่ระบุคู่โอน", "unk");
+      return meta(k, (t && (t.cpName || t.cpNo)) || k.slice(2), "ext");
+    };
+    const cpKey = (t) => {
+      if (t._cp) return nodeOfAcc(t._cp);
+      if (isCash(t)) return "cash";
+      if (t.cpName) { const m = matchPerson(t.cpName); if (m && DB.P.get(m.id)) return "p:" + m.id; return "n:" + nameKey(t.cpName); }
+      if (t.cpNo) return "n:" + dg(t.cpNo);
+      return "unk";
+    };
+    const edge = (s, d, t) => { if (s === d) return; const k = s + ">" + d; if (!E.has(k)) E.set(k, { k, s, d, v: 0, n: 0, ids: [] }); const e = E.get(k); e.v += Math.abs(t.amt); e.n++; e.ids.push(t.id); N.get(s).out.set(d, e); N.get(d).inn.set(s, e); };
+    for (const t of T) {
+      const me = nodeOfAcc(t.acc), cp = cpKey(t), a = DB.A.get(t.acc);
+      const M = ensure(me, t), C = ensure(cp, t);
+      M.stm = true; M.nos.add(a.no); if (a.imported) M.imp = true;
+      if (t.amt > 0) M.i += t.amt; else M.o -= t.amt;
+      if (cp.startsWith("p:") || cp.startsWith("n:") || cp.startsWith("a:")) { if (t._cp) C.nos.add(DB.A.get(t._cp).no); else if (t.cpNo) C.nos.add(dg(t.cpNo)); }
+      if (t.amt < 0) edge(me, cp, t);
+      else { if (t._cp && stmSet.has(t._cp)) continue; edge(cp, me, t); }
+    }
+    N.forEach((n) => { if (n.k.startsWith("p:")) DB.accounts.filter((a) => a.owner === n.k.slice(2)).forEach((a) => n.nos.add(a.no)); });
+    return { N, E };
+  }
+  const nodeColor = (n) => n.kind === "per" ? perColor(n.k.slice(2)) : n.kind === "cash" ? "#8D6E63" : n.kind === "unk" ? "#90A4AE" : n.kind === "acc" ? "#546E7A" : "#C9A227";
+  const nodeType = (n) => n.kind === "cash" ? "t-cash" : n.kind === "unk" ? "t-unk" : n.kind === "ext" ? "t-ext" : n.kind === "per" && suspectish(n.k.slice(2)) && DB.P.get(n.k.slice(2)).role === "ผู้ต้องหา" ? "t-sus" : n.stm ? "t-stm" : "t-ext";
+
+  /* ---------- จัดวาง ---------- */
+  function layout(G, focus) {
+    const { N } = G, cols = [[], [focus]], place = new Map(), tree = new Set(), notes = { big: 0, dash: 0 };
+    const F = N.get(focus), lim = ST.lim, exp = new Set(ST.exp), col = new Set(ST.col);
+    place.set(focus, 1);
+    /* ซ้าย : ผู้โอนเข้ามา */
+    const ins = [...F.inn.values()].sort((a, b) => (a.s === "unk" ? -1 : b.s === "unk" ? 1 : b.v - a.v));
+    ins.slice(0, lim).forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
+    if (ins.length > lim) { const r = ins.slice(lim); cols[0].push({ more: "L", n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), to: focus }); }
+    /* ขวา : คลี่ทีละแถว */
+    let c = 1, frontier = [focus], parent = new Map();
+    while (frontier.length && c < 9) {
+      const next = [];
+      for (const pk of frontier) {
+        const P = N.get(pk), auto = c === 2 && P.stm && !col.has(pk) && (() => { const got = [...P.inn.values()].filter((e) => place.get(e.s) < 2 || e.s === parent.get(pk)).reduce((s, e) => s + e.v, 0); const big = P.o > Math.max(got, 1) * 3; if (big) notes.big++; return !big; })();
+        const open = pk === focus || (P.stm && !col.has(pk) && (exp.has(pk) || auto));
+        if (!open) continue;
+        const outs = [...P.out.values()].sort((a, b) => b.v - a.v), mine = [];
+        for (const e of outs) { if (place.has(e.d)) continue; mine.push(e); }
+        const L = pk === focus ? lim + 2 : Math.max(6, lim - 2), show = mine.slice(0, (ST.more && ST.more[pk]) || L);
+        show.forEach((e) => { place.set(e.d, c + 1); parent.set(e.d, pk); next.push(e.d); tree.add(e.k); });
+        if (mine.length > show.length) { const r = mine.slice(show.length); next.push({ more: pk, n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), from: pk }); }
+      }
+      if (!next.length) break;
+      cols[c + 1] = next; frontier = next.filter((x) => typeof x === "string"); c++;
+    }
+    return { cols, place, tree, parent, notes };
+  }
+
+  function render(box, T) {
+    ensureCss();
+    if (!T.length) { box.innerHTML = `<div class="empty">ไม่มีรายการในช่วงที่กรอง</div>`; return; }
+    const G = graph(T), { N, E } = G;
+    const cands = [...N.values()].filter((n) => n.stm).sort((a, b) => b.i + b.o - (a.i + a.o));
+    if (!N.has(ST.focus) || !N.get(ST.focus).stm) { ST.focus = cands[0].k; ST.exp = []; ST.col = []; ST.more = {}; save(); }
+    const focus = ST.focus, L = layout(G, focus);
+    /* เส้นทั้งหมด (ระบุด้วยคีย์กล่อง) — คำนวณก่อน เพื่อกำหนดความสูงกล่องตามจำนวนเส้นเข้า-ออก */
+    const pk = (x, c) => (typeof x === "string" ? x : `more:${x.more}:${c}`);
+    const placed = new Set(); L.cols.forEach((list, c) => (list || []).forEach((x) => placed.add(pk(x, c))));
+    const lines = [], dash = [];
+    L.cols[0].forEach((x) => { const k = pk(x, 0); if (typeof x === "string") { const e = E.get(x + ">" + focus); if (e) lines.push({ s: k, d: focus, v: e.v, n: e.n, col: nodeColor(N.get(x)) }); } else lines.push({ s: k, d: focus, v: x.v, n: x.c, col: "#9AA8BA", dashed: true }); });
+    L.cols.forEach((list, c) => { if (c < 2) return; (list || []).forEach((x) => { const k = pk(x, c); if (typeof x === "string") { const p = L.parent.get(x), e = E.get(p + ">" + x); if (e) lines.push({ s: p, d: k, v: e.v, n: e.n, col: nodeColor(N.get(p)) }); } else lines.push({ s: x.from, d: k, v: x.v, n: x.c, col: "#9AA8BA", dashed: true }); }); });
+    E.forEach((e) => { if (L.tree.has(e.k) || !placed.has(e.s) || !placed.has(e.d) || (L.place.get(e.s) === 0 && L.place.get(e.d) === 0)) return;   /* ผู้โอนด้วยกันเองไม่เกี่ยวกับศูนย์กลาง */ dash.push({ s: e.s, d: e.d, v: e.v, n: e.n, col: nodeColor(N.get(e.s)), back: true }); });
+    L.notes.dash = dash.length;
+    const all = [...lines, ...(ST.dash ? dash : [])], cntO = new Map(), cntI = new Map();
+    all.forEach((l) => { cntO.set(l.s, (cntO.get(l.s) || 0) + 1); cntI.set(l.d, (cntI.get(l.d) || 0) + 1); });
+    /* ขนาดกล่องและตำแหน่ง */
+    const pos = new Map(), PORT = 22;
+    const colX = (c) => PAD + c * (W + GAP);
+    L.cols.forEach((list, c) => {
+      let y = TOP;
+      (list || []).forEach((x) => {
+        const k = pk(x, c), n = typeof x === "string" ? N.get(x) : null;
+        const base = !n ? 54 : k === focus ? 104 : n.stm ? 80 : 56;
+        const h = Math.max(base, Math.max(cntO.get(k) || 0, cntI.get(k) || 0) * PORT + 16);
+        if (c >= 3 && n && L.parent.get(x) && pos.has(L.parent.get(x))) y = Math.max(y, pos.get(L.parent.get(x)).y - 6);
+        pos.set(k, { x: colX(c), y, w: W, h, c, n, more: n ? null : x });
+        y += h + VG;
+      });
+    });
+    /* จัดกล่องศูนย์กลางให้อยู่กลางแถวผู้โอน */
+    const fp = pos.get(focus), c0 = L.cols[0].map((x) => pos.get(pk(x, 0))).filter(Boolean);
+    if (c0.length) { const mid = (c0[0].y + c0[c0.length - 1].y + c0[c0.length - 1].h) / 2; fp.y = Math.max(TOP, mid - fp.h / 2); }
+    const outP = new Map(), inP = new Map();
+    all.forEach((l) => { (outP.get(l.s) || outP.set(l.s, []).get(l.s)).push(l); (inP.get(l.d) || inP.set(l.d, []).get(l.d)).push(l); });
+    /* พอร์ต : กระจายจุดเข้า-ออกตามความสูงกล่อง เรียงตามตำแหน่งปลายทาง */
+    const cy = (k) => { const p = pos.get(k); return p.y + p.h / 2; };
+    outP.forEach((arr, k) => { const p = pos.get(k); arr.sort((a, b) => cy(a.d) - cy(b.d)); arr.forEach((l, i) => (l.y1 = arr.length === 1 ? p.y + p.h / 2 : p.y + 14 + ((p.h - 28) * i) / (arr.length - 1))); });
+    inP.forEach((arr, k) => { const p = pos.get(k); arr.sort((a, b) => cy(a.s) - cy(b.s)); arr.forEach((l, i) => (l.y2 = arr.length === 1 ? p.y + p.h / 2 : p.y + 14 + ((p.h - 28) * i) / (arr.length - 1))); });
+    /* ช่องทางเดินเส้นแนวตั้งระหว่างแถว */
+    const lane = new Map();
+    let svg = "";
+    lines.forEach((l) => {
+      const s = pos.get(l.s), d = pos.get(l.d), x1 = s.x + s.w, x2 = d.x - 2, ci = s.c, li = lane.get(ci) || 0; lane.set(ci, li + 1);
+      const lx = x1 + 22 + ((li * 9) % (GAP - 150));
+      svg += `<path d="M${x1} ${l.y1}H${lx}V${l.y2}H${x2 - 6}" fill="none" stroke="${l.col}" stroke-width="2.2" ${l.dashed ? 'stroke-dasharray="6 5"' : ""} opacity=".9"/><path d="M${x2 - 8} ${l.y2 - 5}L${x2} ${l.y2}L${x2 - 8} ${l.y2 + 5}Z" fill="${l.col}"/>`;
+      svg += `<text x="${x2 - 12}" y="${l.y2 - 5}" text-anchor="end">${fmt2(l.v)} · ${fmt0(l.n)}</text>`;
+    });
+    if (ST.dash) dash.forEach((l) => {
+      const s = pos.get(l.s), d = pos.get(l.d), same = s.c === d.c, fwd = d.x > s.x;
+      /* คนละแถว : จากด้านที่หันเข้าหากัน ; แถวเดียวกัน : โค้งออกทางขวา */
+      const x1 = same || fwd ? s.x + s.w : s.x, x2 = same ? d.x + d.w + 2 : fwd ? d.x - 2 : d.x + d.w + 2;
+      const k = same ? 70 + Math.min(120, Math.abs(l.y2 - l.y1) / 4) : Math.max(60, Math.abs(x2 - x1) / 3);
+      const c1 = same || fwd ? x1 + k : x1 - k, c2 = same ? x2 + k : fwd ? x2 - k : x2 + k, ar = fwd && !same ? -1 : 1;
+      svg += `<path d="M${x1} ${l.y1}C${c1} ${l.y1},${c2} ${l.y2},${x2 + ar * 6} ${l.y2}" fill="none" stroke="${l.col}" stroke-width="1.8" stroke-dasharray="5 5" opacity=".75"><title>${esc(N.get(l.s)?.name || "")} → ${esc(N.get(l.d)?.name || "")} ${fmt2(l.v)} บาท · ${fmt0(l.n)} ครั้ง</title></path><path d="M${x2 + ar * 8} ${l.y2 - 5}L${x2} ${l.y2}L${x2 + ar * 8} ${l.y2 + 5}Z" fill="${l.col}" opacity=".8"/>`;
+      svg += `<text class="dl" x="${ar < 0 ? x2 - 12 : x2 + 12}" y="${l.y2 - 5}" text-anchor="${ar < 0 ? "end" : "start"}">${fmt2(l.v)} · ${fmt0(l.n)}</text>`;
+    });
+    /* กล่อง */
+    const html = [...pos.entries()].map(([k, p]) => {
+      if (p.more) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-more="${esc(p.more.more)}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">+</span><div><b>อีก ${fmt0(p.more.n)} ราย</b><small>${fmtB(p.more.v)} บาท · กด = แสดงเพิ่ม</small></div></div>`;
+      const n = p.n, col = k === focus ? "#6A1B9A" : nodeColor(n), pid = n.kind === "per" ? n.k.slice(2) : "", per = pid && DB.P.get(pid);
+      const av = per ? faceHTML(per, "av") : n.kind === "cash" ? `<span class="av ic" style="font-size:20px">฿</span>` : n.kind === "unk" ? `<span class="av ic">—</span>` : `<span class="av" style="background:${col}">${esc(initial(n.name))}</span>`;
+      const sub = n.kind === "cash" ? `${fmt0([...n.inn.values()].reduce((s, e) => s + e.n, 0))} ครั้ง` : n.nos.size > 1 ? `${fmt0(n.nos.size)} บัญชี` : n.nos.size ? esc([...n.nos][0]) : n.kind === "ext" ? "บัญชีนอกคดี" : "";
+      const canX = n.stm && k !== focus && p.c >= 2 && n.out.size;
+      const opened = canX && pos && [...n.out.keys()].some((d) => L.parent.get(d) === k);
+      return `<div class="bx ${k === focus ? "foc" : nodeType(n)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:${col}" data-bk="${esc(k)}" role="button" tabindex="0" aria-label="${esc(n.name)}">
+        ${n.stm ? '<span class="ok" title="มี statement">✓</span>' : ""}${n.imp ? '<span class="nw">NEW</span>' : ""}${av}
+        <div><b title="${esc(n.name)}">${esc(n.name)}</b>${sub ? `<small>${sub}</small>` : ""}${n.stm ? `<small><span class="i">เข้า ${fmt2(n.i)}</span></small><small><span class="o">ออก ${fmt2(n.o)}</span></small>` : ""}</div>
+        ${k !== focus && n.stm ? `<button type="button" class="fc" data-fc="${esc(k)}" title="ตั้งเป็นศูนย์กลาง" aria-label="ตั้ง ${esc(n.name)} เป็นศูนย์กลาง">◎</button>` : "<span></span>"}
+        ${canX ? `<button type="button" class="ex" data-ex="${esc(k)}" aria-label="${opened ? "หุบ" : "คลี่"} ${esc(n.name)}">${opened ? "−" : "+"}</button>` : ""}</div>`;
+    }).join("");
+    const maxC = L.cols.length - 1, w = colX(maxC) + W + PAD + 40, h = Math.max(...[...pos.values()].map((p) => p.y + p.h)) + 60;
+    const heads = L.cols.map((_, c) => `<div class="bx-hd" style="left:${colX(c)}px;top:20px">${c === 0 ? "โอนเข้ามา" : c === 1 ? "ศูนย์กลาง" : "แถว " + (c - 1)}</div>`).join("");
+    const opts = cands.map((n) => `<option value="${esc(n.k)}" ${n.k === focus ? "selected" : ""}>${esc(short(n.name, 40))} · เข้า ${fmtK(n.i)}</option>`).join("");
+    box.innerHTML = `<div class="bx-card" id="bxCard">
+      <div class="bx-tb"><div class="g"><label class="muted" for="bxF" style="font-size:.88rem">ศูนย์กลาง</label><select id="bxF">${opts}</select>
+        <select id="bxL" aria-label="จำนวนกล่องต่อแถว">${[6, 10, 15, 25, 50].map((v) => `<option value="${v}" ${v === ST.lim ? "selected" : ""}>${v} กล่องต่อแถว</option>`).join("")}</select></div>
+        <div class="g"><button type="button" class="btn sq" id="bxZo" aria-label="ย่อ">−</button><span class="z" id="bxZ"></span><button type="button" class="btn sq" id="bxZi" aria-label="ขยาย">+</button><button type="button" class="btn" id="bxFit">พอดีจอ</button><button type="button" class="btn" id="bxFs">เต็มจอ</button><button type="button" class="btn" id="bxPr">พิมพ์</button></div></div>
+      <div class="bx-w" id="bxW"><div class="bx-s" id="bxS"><div class="bx-in" id="bxIn" style="width:${w}px;height:${h}px">${heads}<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" aria-hidden="true">${svg}</svg>${html}</div></div></div>
+      <div class="bx-lg"><span><i></i>เส้นทึบ = ยอดรวม · จำนวนครั้ง</span><label><i class="d"></i><input type="checkbox" id="bxD" ${ST.dash ? "checked" : ""}> เส้นประ = โอนให้คนที่มีกล่องอยู่แล้ว ${fmt0(L.notes.dash)} คู่</label>
+        ${L.notes.big ? `<span>ไม่คลี่ให้เอง ${fmt0(L.notes.big)} คน เพราะเงินหมุนเวียนมากกว่ายอดที่รับในผังหลายเท่า กด + เพื่อคลี่</span>` : ""}<span>กล่อง ✓ = มี statement · ◎ = ตั้งเป็นศูนย์กลาง · คลิกกล่อง = ดูรายละเอียด</span></div></div>`;
+    /* ซูม */
+    const wrap = $("#bxW", box), inner = $("#bxIn", box), sizer = $("#bxS", box);
+    const fitZ = () => Math.max(0.3, Math.min(1, (wrap.clientWidth - 8) / w));
+    let z = ST.z || fitZ();
+    const setZ = (v) => { z = Math.max(0.3, Math.min(2, v)); inner.style.transform = `scale(${z})`; sizer.style.width = w * z + "px"; sizer.style.height = h * z + "px"; $("#bxZ", box).textContent = Math.round(z * 100) + "%"; };
+    setZ(z);
+    $("#bxZo", box).onclick = () => { setZ(z - 0.1); ST.z = z; save(); };
+    $("#bxZi", box).onclick = () => { setZ(z + 0.1); ST.z = z; save(); };
+    $("#bxFit", box).onclick = () => { ST.z = 0; save(); setZ(fitZ()); };
+    wrap.addEventListener("wheel", (e) => { if (!e.ctrlKey) return; e.preventDefault(); setZ(z * (e.deltaY < 0 ? 1.1 : 0.9)); ST.z = z; save(); }, { passive: false });
+    /* ลากเพื่อเลื่อนผัง */
+    let drag = null;
+    wrap.addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" || e.target.closest(".bx,button")) return; drag = { x: e.clientX, y: e.clientY, l: wrap.scrollLeft, t: wrap.scrollTop }; wrap.style.cursor = "grabbing"; });
+    addEventListener("pointermove", (e) => { if (!drag) return; wrap.scrollLeft = drag.l - (e.clientX - drag.x); wrap.scrollTop = drag.t - (e.clientY - drag.y); });
+    addEventListener("pointerup", () => { drag = null; wrap.style.cursor = ""; });
+    $("#bxFs", box).onclick = async () => { const c = $("#bxCard", box); if (document.fullscreenElement) return document.exitFullscreen(); try { await c.requestFullscreen(); setTimeout(() => { if (!ST.z) setZ(fitZ()); }, 200); } catch (e) { toast("เบราว์เซอร์นี้ไม่รองรับเต็มจอ"); } };
+    $("#bxPr", box).onclick = () => { const z0 = z; setZ(Math.min(1, 1050 / w)); document.body.classList.add("bx-print"); setTimeout(() => { try { window.print(); } catch (e) { } document.body.classList.remove("bx-print"); setZ(z0); }, 100); };
+    const again = () => render(box, T);
+    $("#bxF", box).onchange = (e) => { ST.focus = e.target.value; ST.exp = []; ST.col = []; ST.more = {}; save(); again(); };
+    $("#bxL", box).onchange = (e) => { ST.lim = +e.target.value; ST.more = {}; save(); again(); };
+    $("#bxD", box).onchange = (e) => { ST.dash = e.target.checked; save(); again(); };
+    const center = () => { const p = pos.get(focus); wrap.scrollTop = Math.max(0, (p.y + p.h / 2) * z - wrap.clientHeight / 2); };
+    center();
+    box.onclick = (e) => {
+      const f = e.target.closest("[data-fc]"); if (f) { e.stopPropagation(); ST.focus = f.dataset.fc; ST.exp = []; ST.col = []; ST.more = {}; save(); toast("เปลี่ยนศูนย์กลางแล้ว"); return again(); }
+      const x = e.target.closest("[data-ex]"); if (x) { e.stopPropagation(); const k = x.dataset.ex, open = x.textContent.trim() === "−"; ST.exp = ST.exp.filter((y) => y !== k); ST.col = ST.col.filter((y) => y !== k); (open ? ST.col : ST.exp).push(k); save(); return again(); }
+      const m = e.target.closest("[data-more]"); if (m) { const k = m.dataset.more; if (k === "L") ST.lim = ST.lim + 10; else { ST.more = ST.more || {}; ST.more[k] = ((ST.more[k]) || Math.max(6, ST.lim - 2)) + 10; } save(); return again(); }
+      const b = e.target.closest("[data-bk]"); if (b) { const k = b.dataset.bk; if (k.startsWith("p:")) showPerson(k.slice(2)); else if (k.startsWith("a:")) showAccount(k.slice(2)); else { const n = N.get(k); const ids = [...n.inn.values(), ...n.out.values()].flatMap((e2) => e2.ids); openModal(n.name, `<p class="muted">${fmt0(ids.length)} รายการ · ${n.nos.size ? "เลขบัญชี " + esc([...n.nos].join(", ")) : ""}</p>${txTable(ids.map((id) => DB.T.get(id)).filter(Boolean).slice(0, 300), true)}`, "xl"); } }
+    };
+    box.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches(".bx")) e.target.click(); };
+  }
+  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { render(box, T); } } });
+})();

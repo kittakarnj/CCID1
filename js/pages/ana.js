@@ -56,8 +56,9 @@
 `;
   { const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st); }
   let styled = false;
-  const DEF = { accs: [], from: "", to: "", dir: "all", ch: [], min: "", max: "", q: "", v: "flow", sort: "dt", asc: false, pg: 0 };
+  const DEF = { accs: [], from: "", to: "", dir: "all", ch: [], min: "", max: "", q: "", v: "box", sort: "dt", asc: false, pg: 0 };
   let F = Object.assign({}, DEF, LS.get("cib_ana", {}));
+  if (!LS.get("cib_ana_v2")) { F.v = "box"; LS.set("cib_ana_v2", 1); }   /* รุ่น 0.17 : ผังกล่องเป็นค่าเริ่มต้น */
   const save = () => LS.set("cib_ana", F);
   const isCash = (t) => /ถอนเงินสด|ATM/.test(t.ch || "");
   const stmIds = () => DB.accounts.filter((a) => a.stm).map((a) => a.id);
@@ -145,7 +146,7 @@
   }
 
   /* แท็บมุมมอง : ไฟล์อื่น (ana2.js) เพิ่มมุมมองผ่าน window.ANA_V = { key: { label, render(box, T) } } */
-  const TABS = () => { const X = window.ANA_V || {}; return [["flow", "ผังเส้นเงิน"], ...["net", "lot", "atm", "ab"].filter((k) => X[k]).map((k) => [k, X[k].label]), ["tx", "ตารางรายการ"], ["acc", "สรุปรายบัญชี"]]; };
+  const TABS = () => { const X = window.ANA_V || {}; return [...(X.box ? [["box", "ผังเส้นเงิน"]] : []), ["flow", X.box ? "ผังน้ำตก" : "ผังเส้นเงิน"], ...["net", "lot", "atm", "ab"].filter((k) => X[k]).map((k) => [k, X[k].label]), ["tx", "ตารางรายการ"], ["acc", "สรุปรายบัญชี"]]; };
   function fullscreen(card) {
     const off = () => { card.classList.remove("fsx"); document.body.style.overflow = ""; removeEventListener("keydown", esc2); };
     const esc2 = (e) => { if (e.key === "Escape") off(); };
@@ -157,7 +158,7 @@
   }
   function view(el, T) {
     const box = $("#anV", el), X = window.ANA_V || {};
-    box.onclick = null;
+    box.onclick = null; const vtb = $(".vtb", el); if (vtb) vtb.hidden = F.v === "box";   /* ผังกล่องมีปุ่มเต็มจอ / พิมพ์ ของตัวเอง */
     if (X[F.v]) return X[F.v].render(box, T, el);
     if (F.v === "tx") return txView(box, T, el);
     if (F.v === "acc") return accView(box, T);
@@ -340,7 +341,7 @@
   reg("ana", {
     render(el, opt) {
       
-      if (opt.accs) { F = Object.assign({}, DEF, { v: F.v === "lot" || F.v === "ab" ? "flow" : F.v, accs: opt.accs.filter((id) => DB.A.get(id) && DB.A.get(id).stm) }); save(); }
+      if (opt.accs) { F = Object.assign({}, DEF, { v: F.v === "lot" || F.v === "ab" ? "box" : F.v, accs: opt.accs.filter((id) => DB.A.get(id) && DB.A.get(id).stm) }); save(); }
       if (opt.lot) { F.v = "lot"; F.lot = opt.lot; save(); }
       if (!TABS().some((t) => t[0] === F.v)) F.v = "flow";
       page(el);
