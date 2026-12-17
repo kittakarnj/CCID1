@@ -43,6 +43,11 @@ body.bx-fs{overflow:hidden}
 .bx .ex,.bx .fc{width:30px;height:30px;border-radius:50%;border:2px solid var(--c);background:#fff;color:var(--c);font:800 18px/1 "Sarabun",sans-serif;display:grid;place-items:center;cursor:pointer;padding:0}
 .bx .ex{position:absolute;right:-17px;top:50%;transform:translateY(-50%)}
 .bx .fc{width:26px;height:26px;font-size:14px;border-color:#B8C3D1;color:#5B6B7F}
+.bx .rm{position:absolute;right:-9px;top:-9px;width:24px;height:24px;border-radius:50%;border:2px solid #fff;background:#C62828;color:#fff;font:800 13px/1 "Sarabun",sans-serif;display:grid;place-items:center;cursor:pointer;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.25);z-index:2}
+.bx .rm:hover{background:#8E0000;transform:scale(1.12)}
+.bx-ed{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;padding:10px 14px;border-radius:12px;background:light-dark(#FFF8E1,#2E2610);border:1px solid light-dark(#FFE082,#5C4A12)}
+.bx-ed input{min-height:40px;padding:6px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:16px;min-width:min(100%,320px)}
+.bx-ttl{font:800 20px/1.3 "Sarabun",sans-serif;color:#00264D;margin:0 0 4px}
 .bx .ex:hover,.bx .fc:hover{background:var(--c);color:#fff;border-color:var(--c)}
 .bx-lg{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;font-size:.88rem;color:var(--mut)}
 .bx-lg i{display:inline-block;width:26px;height:0;border-top:2px solid #5B6B7F;vertical-align:middle;margin-right:6px}
@@ -112,6 +117,7 @@ body.bx-fs{overflow:hidden}
   const nodeType = (n) => n.kind === "cash" ? "t-cash" : n.kind === "unk" ? "t-unk" : n.kind === "ext" ? "t-ext" : n.kind === "per" && suspectish(n.k.slice(2)) && DB.P.get(n.k.slice(2)).role === "ผู้ต้องหา" ? "t-sus" : n.stm ? "t-stm" : "t-ext";
 
   /* ---------- จัดวาง ---------- */
+  let HIDE = new Set();   /* กล่องที่ลบในผังแก้ไขได้ : เว้นที่ไว้ ไม่ดึงกล่องถัดไปมาแทน */
   function layout(G, focus) {
     const { N } = G, cols = [[], [focus]], place = new Map(), tree = new Set(), notes = { big: 0, dash: 0 };
     const F = N.get(focus), lim = ST.lim, limL = Math.max(10, ST.lim + (ST.moreL || 0)), exp = new Set(ST.exp), col = new Set(ST.col);
@@ -119,7 +125,7 @@ body.bx-fs{overflow:hidden}
     /* ซ้าย : ผู้โอนเข้ามา */
     const ins = [...F.inn.values()].sort((a, b) => (a.s === "unk" ? -1 : b.s === "unk" ? 1 : b.v - a.v));
     const byName = (L, key) => { const g = new Map(); L.forEach((e) => { const nm = nameKey(N.get(e[key]).name); if (!g.has(nm)) g.set(nm, []); g.get(nm).push(e); }); return [...g.values()].flat(); };   /* ชื่อเดียวกันอยู่ติดกัน เรียงตามยอดสูงสุดของกลุ่ม */
-    byName(ins.slice(0, limL), "s").forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
+    byName(ins.slice(0, limL), "s").filter((e) => !HIDE.has(e.s)).forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
     if (ins.length > limL) { const r = ins.slice(limL); cols[0].push({ more: "L", n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), to: focus }); }
     { const sh = Math.min(ins.length, limL); if (sh > 10) cols[0].push({ less: "L", n: Math.min(10, sh - 10) }); }   /* ย่อได้ทีละ 10 จนเหลือน้อยสุด 10 กล่อง */
     /* ขวา : คลี่ทีละแถว */
@@ -134,7 +140,7 @@ body.bx-fs{overflow:hidden}
         for (const e of outs) { if (place.has(e.d)) continue; mine.push(e); }
         const L = pk === focus ? lim + 2 : Math.max(6, lim - 2), show = mine.slice(0, (ST.more && ST.more[pk]) || L);
         bases.set(pk, L);
-        byName(show, "d").forEach((e) => { place.set(e.d, c + 1); parent.set(e.d, pk); next.push(e.d); tree.add(e.k); });
+        byName(show, "d").filter((e) => !HIDE.has(e.d)).forEach((e) => { place.set(e.d, c + 1); parent.set(e.d, pk); next.push(e.d); tree.add(e.k); });
         if (mine.length > show.length) { const r = mine.slice(show.length); next.push({ more: pk, base: L, n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), from: pk }); }
         if (show.length > 10) next.push({ less: pk, n: Math.min(10, show.length - 10), base: L });
       }
@@ -150,6 +156,7 @@ body.bx-fs{overflow:hidden}
     const cands = O.cands ? O.cands.map((k) => N.get(k)).filter(Boolean) : [...N.values()].filter((n) => n.stm).sort((a, b) => b.i + b.o - (a.i + a.o));
     if (!N.size || !cands.length) { box.innerHTML = `<div class="empty">${O.empty || "ไม่มีรายการในช่วงที่กรอง"}</div>`; return; }
     if (!cands.some((n) => n.k === ST.focus)) { ST.focus = cands[0].k; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); }
+    HIDE = new Set(O.edit ? ST.hide || [] : []); HIDE.delete(ST.focus);
     const focus = ST.focus, L = layout(G, focus);
     /* เส้นทั้งหมด (ระบุด้วยคีย์กล่อง) — คำนวณก่อน เพื่อกำหนดความสูงกล่องตามจำนวนเส้นเข้า-ออก */
     const pk = (x, c) => (typeof x === "string" ? x : x.less ? `less:${x.less}:${c}` : `more:${x.more}:${c}`);
@@ -215,13 +222,18 @@ body.bx-fs{overflow:hidden}
       return `<div class="bx ${k === focus ? "foc" : nodeType(n)}" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:${col}" data-bk="${esc(k)}" role="button" tabindex="0" aria-label="${esc(n.name)}">
         ${n.stm ? '<span class="ok" title="มี statement">✓</span>' : ""}${n.imp ? '<span class="nw">NEW</span>' : ""}${av}
         <div><b title="${esc(n.name)}">${esc(n.name)}</b>${sub ? `<small>${sub}</small>` : ""}${n.stm ? `<small><span class="i">${O.inLab || "เข้า"} ${fmt2(n.i)}</span></small><small><span class="o">${O.outLab || "ออก"} ${fmt2(n.o)}</span></small>` : ""}</div>
+        ${O.edit && k !== focus ? `<button type="button" class="rm" data-rm="${esc(k)}" title="ลบกล่องนี้ออกจากผัง" aria-label="ลบ ${esc(n.name)} ออกจากผัง">✕</button>` : ""}
         ${k !== focus && n.stm ? `<button type="button" class="fc" data-fc="${esc(k)}" title="ตั้งเป็นศูนย์กลาง" aria-label="ตั้ง ${esc(n.name)} เป็นศูนย์กลาง">◎</button>` : "<span></span>"}
         ${canX ? `<button type="button" class="ex" data-ex="${esc(k)}" aria-label="${opened ? "หุบ" : "คลี่"} ${esc(n.name)}">${opened ? "−" : "+"}</button>` : ""}</div>`;
     }).join("");
     const maxC = L.cols.length - 1, w = colX(maxC) + W + PAD + 40, h = Math.max(...[...pos.values()].map((p) => p.y + p.h)) + 60;
     const heads = L.cols.map((_, c) => `<div class="bx-hd" style="left:${colX(c)}px;top:20px">${c === 0 ? "โอนเข้ามา" : c === 1 ? "ศูนย์กลาง" : "แถว " + (c - 1)}</div>`).join("");
     const opts = cands.map((n) => `<option value="${esc(n.k)}" ${n.k === focus ? "selected" : ""}>${esc(short(n.name, 40))} · เข้า ${fmtK(n.i)}</option>`).join("");
-    box.innerHTML = `<div class="bx-card" id="bxCard">
+    const H = ST.hide || [];
+    const edBar = O.edit ? `<div class="bx-ed"><span><b>ผังแก้ไขได้</b> — กด <b style="color:#C62828">✕</b> ที่มุมกล่องเพื่อลบกล่องที่ไม่สำคัญ (ข้อมูลจริงไม่ถูกลบ ลบเฉพาะในผังนี้)${H.length ? ` · ลบแล้ว <b>${fmt0(H.length)}</b> กล่อง` : ""}</span>
+      <span style="display:flex;flex-wrap:wrap;gap:6px;align-items:center"><input id="bxTt" value="${esc(ST.title || "")}" placeholder="ชื่อผัง (แสดงตอนพิมพ์ / นำเสนอ)" aria-label="ชื่อผัง">${H.length ? `<button type="button" class="btn" id="bxUn">ย้อนกลับ 1 กล่อง</button><button type="button" class="btn" id="bxLs">กล่องที่ลบ (${fmt0(H.length)})</button><button type="button" class="btn" id="bxRa">คืนทั้งหมด</button>` : ""}</span></div>` : "";
+    box.innerHTML = `<div class="bx-card" id="bxCard">${edBar}
+      ${O.edit && ST.title ? `<p class="bx-ttl">${esc(ST.title)}</p>` : ""}
       <div class="bx-tb"><div class="g"><label class="muted" for="bxF" style="font-size:.88rem">ศูนย์กลาง</label><select id="bxF">${opts}</select>
         ${O.rebuild ? `<select id="bxSp" aria-label="การรวมกล่อง"><option value="1" ${ST.split !== false ? "selected" : ""}>บัญชีนอกคดี : แยกตามเลขบัญชี</option><option value="0" ${ST.split === false ? "selected" : ""}>บัญชีนอกคดี : รวมตามชื่อ</option></select>` : ""}
         <select id="bxL" aria-label="จำนวนกล่องต่อแถว">${[10, 25, 50, 100].map((v) => `<option value="${v}" ${v === ST.lim ? "selected" : ""}>${v} กล่องต่อแถว</option>`).join("")}</select></div>
@@ -266,6 +278,15 @@ body.bx-fs{overflow:hidden}
     const again = () => chart(box, G, O);
     $("#bxF", box).onchange = (e) => { ST.focus = e.target.value; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); again(); };
     if ($("#bxSp", box)) $("#bxSp", box).onchange = (e) => { ST.split = e.target.value === "1"; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); O.rebuild(); };
+    if (O.edit) {
+      const t = $("#bxTt", box); if (t) t.onchange = () => { ST.title = t.value.trim(); save(); again(); };
+      if ($("#bxUn", box)) $("#bxUn", box).onclick = () => { ST.hide.pop(); save(); O.rebuild(); };
+      if ($("#bxRa", box)) $("#bxRa", box).onclick = () => { if (!confirm(`คืนกล่องที่ลบทั้งหมด ${ST.hide.length} กล่อง?`)) return; ST.hide = []; save(); O.rebuild(); };
+      if ($("#bxLs", box)) $("#bxLs", box).onclick = () => {
+        openModal("กล่องที่ลบออกจากผัง", `<div style="display:grid;gap:6px">${ST.hide.map((k) => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border:1px solid var(--line);border-radius:10px"><span>${esc((ST.hideName || {})[k] || k)}</span><button type="button" class="btn" data-unh="${esc(k)}">คืนกล่องนี้</button></div>`).join("")}</div>`, "sm");
+        $("#mBody").onclick = (e) => { const b = e.target.closest("[data-unh]"); if (!b) return; ST.hide = ST.hide.filter((x) => x !== b.dataset.unh); save(); closeModal(); O.rebuild(); };
+      };
+    }
     $("#bxL", box).onchange = (e) => { ST.lim = +e.target.value; ST.more = {}; ST.moreL = 0; save(); again(); };
     $("#bxD", box).onchange = (e) => { ST.dash = e.target.checked; save(); again(); };
     const center = () => { const p = pos.get(focus); wrap.scrollTop = Math.max(0, (p.y + p.h / 2) * z - wrap.clientHeight / 2); };
@@ -273,6 +294,7 @@ body.bx-fs{overflow:hidden}
     box.onclick = (e) => {
       const f = e.target.closest("[data-fc]"); if (f) { e.stopPropagation(); ST.focus = f.dataset.fc; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); toast("เปลี่ยนศูนย์กลางแล้ว"); return again(); }
       const x = e.target.closest("[data-ex]"); if (x) { e.stopPropagation(); const k = x.dataset.ex, open = x.textContent.trim() === "−"; ST.exp = ST.exp.filter((y) => y !== k); ST.col = ST.col.filter((y) => y !== k); (open ? ST.col : ST.exp).push(k); save(); return again(); }
+      const rm = e.target.closest("[data-rm]"); if (rm) { e.stopPropagation(); ST.hide = [...new Set([...(ST.hide || []), rm.dataset.rm])]; ST.hideName = Object.assign(ST.hideName || {}, { [rm.dataset.rm]: N.get(rm.dataset.rm)?.name || "" }); save(); return O.rebuild(); }
       const ls = e.target.closest("[data-less]"); if (ls) { const k = ls.dataset.less; if (k === "L") ST.moreL = Math.max(10 - ST.lim, (ST.moreL || 0) - 10); else { ST.more = ST.more || {}; const b = +ls.dataset.base || ST.lim; ST.more[k] = Math.max(10, (ST.more[k] || b) - 10); } save(); return again(); }
       const m = e.target.closest("[data-more]"); if (m) { const k = m.dataset.more; if (k === "L") ST.moreL = (ST.moreL || 0) + 10; else { ST.more = ST.more || {}; ST.more[k] = (ST.more[k] || +m.dataset.base || Math.max(6, ST.lim - 2)) + 10; } save(); return again(); }
       const b = e.target.closest("[data-bk]"); if (b) { const k = b.dataset.bk, n = N.get(k); if (k.startsWith("p:") && n.stm) showPerson(k.slice(2)); else if (k.startsWith("a:") && n.stm) showAccount(k.slice(2)); else txByAcc(n, k); }
@@ -297,6 +319,16 @@ body.bx-fs{overflow:hidden}
         <div style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between"><span>${accLab(g)}</span><span class="muted" style="font-size:.88rem">${fmt0(g.L.length)} ครั้ง${g.i ? ` · โอนเข้าบัญชีในคดี <b class="num" style="color:#1565C0">${fmtB(g.i)}</b>` : ""}${g.o ? ` · ได้รับจากบัญชีในคดี <b class="num" style="color:#B3261E">${fmtB(g.o)}</b>` : ""}</span></div>
         <div class="scroll"><table class="tbl" style="margin-top:6px"><thead><tr><th>วันเวลา</th><th>${k === "cash" ? "ถอนจากบัญชี" : "ทิศทาง"}</th><th class="r">จำนวนเงิน (บาท)</th><th>ช่องทาง / สถานที่</th></tr></thead><tbody>${g.L.map((t) => { const a = DB.A.get(t.acc); return `<tr class="click" data-txid="${t.id}"><td class="num">${esc(dtTh(t.dt))}</td><td>${k === "cash" ? "" : t.amt > 0 ? "โอนให้ → " : "รับจาก ← "}${esc(accName(a))} <span class="muted">${esc(a.no)}</span></td><td class="r num"><b>${fmtB(Math.abs(t.amt))}</b></td><td class="muted">${esc([t.ch, t.loc].filter(Boolean).join(" · "))}</td></tr>`; }).join("")}</tbody></table></div></section>`).join("")}`, "xl");
   }
-  window.BOX = { chart, newGraph };
-  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { const run = () => { use("cib_box"); chart(box, graph(T, ST.split !== false), { key: "cib_box", rebuild: run }); }; run(); } } });
+  /* ตัดกล่องที่ผู้ใช้ลบออก (และเส้นที่ต่อกับกล่องนั้น) ออกจากกราฟ — ข้อมูลจริงไม่เปลี่ยน */
+  function without(G, H) {
+    if (!H.size) return G;
+    const N = new Map(), E = new Map();
+    G.E.forEach((e, k) => { if (!H.has(e.s) && !H.has(e.d)) E.set(k, e); });
+    G.N.forEach((n, k) => { if (H.has(k)) return; N.set(k, Object.assign({}, n, { out: new Map([...n.out].filter(([d]) => !H.has(d))), inn: new Map([...n.inn].filter(([s2]) => !H.has(s2))) })); });
+    return { N, E };
+  }
+  window.BOX = { chart, newGraph, without };
+  window.ANA_V = Object.assign(window.ANA_V || {}, { box: { label: "ผังเส้นเงิน", render(box, T) { const run = () => { use("cib_box"); chart(box, graph(T, ST.split !== false), { key: "cib_box", rebuild: run }); }; run(); } },
+    /* ผังแก้ไขได้ : ใช้ผังเส้นเงินเป็นแม่แบบ ลบกล่องที่ไม่สำคัญออก ตั้งชื่อผัง แล้วพิมพ์ / นำเสนอ — แยกสถานะจากผังหลัก */
+    boxed: { label: "ผังแก้ไขได้", render(box, T) { const run = () => { use("cib_box_ed"); chart(box, graph(T, ST.split !== false), { key: "cib_box_ed", rebuild: run, edit: true }); }; run(); } } });
 })();

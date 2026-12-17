@@ -146,7 +146,7 @@
   }
 
   /* แท็บมุมมอง : ไฟล์อื่น (ana2.js) เพิ่มมุมมองผ่าน window.ANA_V = { key: { label, render(box, T) } } */
-  const TABS = () => { const X = window.ANA_V || {}; return [...(X.box ? [["box", "ผังเส้นเงิน"]] : []), ["flow", X.box ? "ผังน้ำตก" : "ผังเส้นเงิน"], ...["net", "lot", "atm", "ab"].filter((k) => X[k]).map((k) => [k, X[k].label]), ["tx", "ตารางรายการ"], ["acc", "สรุปรายบัญชี"]]; };
+  const TABS = () => { const X = window.ANA_V || {}; return [...(X.box ? [["box", "ผังเส้นเงิน"]] : []), ...(X.boxed ? [["boxed", "ผังแก้ไขได้"]] : []), ["flow", X.box ? "ผังน้ำตก" : "ผังเส้นเงิน"], ...["net", "lot", "atm", "ab"].filter((k) => X[k]).map((k) => [k, X[k].label]), ["tx", "ตารางรายการ"], ["acc", "สรุปรายบัญชี"]]; };
   function fullscreen(card) {
     const off = () => { card.classList.remove("fsx"); document.body.style.overflow = ""; removeEventListener("keydown", esc2); };
     const esc2 = (e) => { if (e.key === "Escape") off(); };
@@ -158,7 +158,7 @@
   }
   function view(el, T) {
     const box = $("#anV", el), X = window.ANA_V || {};
-    box.onclick = null; const vtb = $(".vtb", el); if (vtb) vtb.style.display = F.v === "box" ? "none" : "";   /* ผังกล่องมีปุ่มเต็มจอ / พิมพ์ ของตัวเอง */
+    box.onclick = null; const vtb = $(".vtb", el); if (vtb) vtb.style.display = /^box/.test(F.v) ? "none" : "";   /* ผังกล่องมีปุ่มเต็มจอ / พิมพ์ ของตัวเอง */
     if (X[F.v]) return X[F.v].render(box, T, el);
     if (F.v === "tx") return txView(box, T, el);
     if (F.v === "acc") return accView(box, T);
