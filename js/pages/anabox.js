@@ -114,14 +114,14 @@ body.bx-fs{overflow:hidden}
   /* ---------- จัดวาง ---------- */
   function layout(G, focus) {
     const { N } = G, cols = [[], [focus]], place = new Map(), tree = new Set(), notes = { big: 0, dash: 0 };
-    const F = N.get(focus), lim = ST.lim + (ST.moreL || 0), exp = new Set(ST.exp), col = new Set(ST.col);
-    place.set(focus, 1);
+    const F = N.get(focus), lim = ST.lim, limL = Math.max(10, ST.lim + (ST.moreL || 0)), exp = new Set(ST.exp), col = new Set(ST.col);
+    place.set(focus, 1); const bases = new Map();
     /* ซ้าย : ผู้โอนเข้ามา */
     const ins = [...F.inn.values()].sort((a, b) => (a.s === "unk" ? -1 : b.s === "unk" ? 1 : b.v - a.v));
     const byName = (L, key) => { const g = new Map(); L.forEach((e) => { const nm = nameKey(N.get(e[key]).name); if (!g.has(nm)) g.set(nm, []); g.get(nm).push(e); }); return [...g.values()].flat(); };   /* ชื่อเดียวกันอยู่ติดกัน เรียงตามยอดสูงสุดของกลุ่ม */
-    byName(ins.slice(0, lim), "s").forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
-    if (ins.length > lim) { const r = ins.slice(lim); cols[0].push({ more: "L", n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), to: focus }); }
-    if (ST.moreL) cols[0].push({ less: "L", n: Math.min(ins.length, lim) - ST.lim, base: ST.lim });
+    byName(ins.slice(0, limL), "s").forEach((e) => { cols[0].push(e.s); place.set(e.s, 0); tree.add(e.k); });
+    if (ins.length > limL) { const r = ins.slice(limL); cols[0].push({ more: "L", n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), to: focus }); }
+    { const sh = Math.min(ins.length, limL); if (sh > 10) cols[0].push({ less: "L", n: Math.min(10, sh - 10) }); }   /* ย่อได้ทีละ 10 จนเหลือน้อยสุด 10 กล่อง */
     /* ขวา : คลี่ทีละแถว */
     let c = 1, frontier = [focus], parent = new Map();
     while (frontier.length && c < 9) {
@@ -133,9 +133,10 @@ body.bx-fs{overflow:hidden}
         const outs = [...P.out.values()].sort((a, b) => b.v - a.v), mine = [];
         for (const e of outs) { if (place.has(e.d)) continue; mine.push(e); }
         const L = pk === focus ? lim + 2 : Math.max(6, lim - 2), show = mine.slice(0, (ST.more && ST.more[pk]) || L);
+        bases.set(pk, L);
         byName(show, "d").forEach((e) => { place.set(e.d, c + 1); parent.set(e.d, pk); next.push(e.d); tree.add(e.k); });
-        if (mine.length > show.length) { const r = mine.slice(show.length); next.push({ more: pk, n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), from: pk }); }
-        if (ST.more && ST.more[pk]) next.push({ less: pk, n: show.length - Math.min(mine.length, L), base: L });
+        if (mine.length > show.length) { const r = mine.slice(show.length); next.push({ more: pk, base: L, n: r.length, v: r.reduce((s, e) => s + e.v, 0), c: r.reduce((s, e) => s + e.n, 0), from: pk }); }
+        if (show.length > 10) next.push({ less: pk, n: Math.min(10, show.length - 10), base: L });
       }
       if (!next.length) break;
       cols[c + 1] = next; frontier = next.filter((x) => typeof x === "string"); c++;
@@ -203,8 +204,8 @@ body.bx-fs{overflow:hidden}
     });
     /* กล่อง */
     const html = [...pos.entries()].map(([k, p]) => {
-      if (p.more && p.more.less) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-less="${esc(p.more.less)}" data-base="${p.more.base || 0}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">−</span><div><b>ย่อลง ${fmt0(Math.min(10, Math.max(0, p.more.n)))} กล่อง</b><small>กดจนเหลือ ${fmt0(p.more.base)} กล่องเท่าตอนแรก</small></div></div>`;
-      if (p.more) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-more="${esc(p.more.more)}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">+</span><div><b>อีก ${fmt0(p.more.n)} ราย</b><small>${fmtB(p.more.v)} บาท · กด = แสดงเพิ่ม</small></div></div>`;
+      if (p.more && p.more.less) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-less="${esc(p.more.less)}" data-base="${p.more.base || 0}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">−</span><div><b>ย่อลง ${fmt0(p.more.n)} กล่อง</b><small>ย่อได้จนเหลือ 10 กล่อง</small></div></div>`;
+      if (p.more) return `<div class="bx t-more" style="left:${p.x}px;top:${p.y}px;width:${p.w}px;height:${p.h}px;--c:#9AA8BA" data-more="${esc(p.more.more)}" data-base="${p.more.base || 0}" role="button" tabindex="0"><span class="av ic" style="font-size:22px">+</span><div><b>อีก ${fmt0(p.more.n)} ราย</b><small>${fmtB(p.more.v)} บาท · กด = แสดงเพิ่ม</small></div></div>`;
       const n = p.n, col = k === focus ? "#6A1B9A" : nodeColor(n), pid = n.kind === "per" ? n.k.slice(2) : n.pid || "", per = pid && DB.P.get(pid);
       const av = per ? faceHTML(per, "av") : n.kind === "cash" ? `<span class="av ic" style="font-size:20px">฿</span>` : n.kind === "unk" ? `<span class="av ic">—</span>` : `<span class="av" style="background:${col}">${esc(initial(n.name))}</span>`;
       const cnt = [...n.inn.values(), ...n.out.values()].reduce((s, e) => s + e.n, 0);
@@ -272,8 +273,8 @@ body.bx-fs{overflow:hidden}
     box.onclick = (e) => {
       const f = e.target.closest("[data-fc]"); if (f) { e.stopPropagation(); ST.focus = f.dataset.fc; ST.exp = []; ST.col = []; ST.more = {}; ST.moreL = 0; save(); toast("เปลี่ยนศูนย์กลางแล้ว"); return again(); }
       const x = e.target.closest("[data-ex]"); if (x) { e.stopPropagation(); const k = x.dataset.ex, open = x.textContent.trim() === "−"; ST.exp = ST.exp.filter((y) => y !== k); ST.col = ST.col.filter((y) => y !== k); (open ? ST.col : ST.exp).push(k); save(); return again(); }
-      const ls = e.target.closest("[data-less]"); if (ls) { const k = ls.dataset.less; if (k === "L") ST.moreL = Math.max(0, (ST.moreL || 0) - 10); else if (ST.more) { const lb = +ls.dataset.base || 0; ST.more[k] -= 10; if (ST.more[k] <= lb) delete ST.more[k]; } save(); return again(); }
-      const m = e.target.closest("[data-more]"); if (m) { const k = m.dataset.more; if (k === "L") ST.moreL = (ST.moreL || 0) + 10; else { ST.more = ST.more || {}; ST.more[k] = ((ST.more[k]) || Math.max(6, ST.lim - 2)) + 10; } save(); return again(); }
+      const ls = e.target.closest("[data-less]"); if (ls) { const k = ls.dataset.less; if (k === "L") ST.moreL = Math.max(10 - ST.lim, (ST.moreL || 0) - 10); else { ST.more = ST.more || {}; const b = +ls.dataset.base || ST.lim; ST.more[k] = Math.max(10, (ST.more[k] || b) - 10); } save(); return again(); }
+      const m = e.target.closest("[data-more]"); if (m) { const k = m.dataset.more; if (k === "L") ST.moreL = (ST.moreL || 0) + 10; else { ST.more = ST.more || {}; ST.more[k] = (ST.more[k] || +m.dataset.base || Math.max(6, ST.lim - 2)) + 10; } save(); return again(); }
       const b = e.target.closest("[data-bk]"); if (b) { const k = b.dataset.bk, n = N.get(k); if (k.startsWith("p:") && n.stm) showPerson(k.slice(2)); else if (k.startsWith("a:") && n.stm) showAccount(k.slice(2)); else txByAcc(n, k); }
     };
     box.onkeydown = (e) => { if (e.key === "Enter" && e.target.matches(".bx")) e.target.click(); };
