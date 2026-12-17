@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ระบบข้อมูลคดี</title>
+<meta name="claude:search" content="เว็บแอประบบข้อมูลคดีสำหรับทีมสืบสวน เข้าระบบด้วยรหัสผ่านแล้วถอดรหัสข้อมูลในเบราว์เซอร์ มีเมนูแยกกลุ่มสืบสวนเส้นเงิน ดำเนินคดี และฐานข้อมูล พร้อมหน้าแรกสรุปบัญชี รายการเดินบัญชี และเหตุการณ์ โทนสีกรมท่ากับเหลือง คล้ายแดชบอร์ดบริหารคดี">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="referrer" content="no-referrer">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+
+<section id="login">
+  <div class="lcard">
+    <div class="lmark" aria-hidden="true"><svg viewBox="0 0 64 64"><path d="M32 4 56 13v17c0 15-10 26-24 30C18 56 8 45 8 30V13z" fill="#FFD403"/><path d="M32 12 49 18.5v11.8c0 10.6-7 18.6-17 21.6-10-3-17-11-17-21.6V18.5z" fill="#00264D"/><path d="M24 32h16M32 24v16" stroke="#FFD403" stroke-width="4" stroke-linecap="round"/></svg></div>
+    <p id="loginSub" class="lsub" hidden>ระบบข้อมูลคดี</p>
+    <h1 id="loginTitle">ระบบข้อมูลคดี</h1>
+    <p class="lnote">เอกสารลับ — เฉพาะผู้ได้รับอนุญาต · ใช้ในการสอบสวนเท่านั้น<br><small>ตัวเลขจาก statement ต้องตรวจทานก่อนอ้างอิง</small></p>
+    <form id="loginForm" autocomplete="on">
+      <input class="lu" type="text" name="username" autocomplete="username" value="CIB" tabindex="-1" aria-hidden="true">
+      <div class="pwrow">
+        <div class="pwbox">
+          <input id="pw" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="รหัสผ่าน" aria-label="รหัสผ่าน">
+          <button type="button" id="pwEye" class="pweye" aria-label="แสดงรหัสผ่าน" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+        </div>
+        <button type="submit" id="loginBtn">เข้าสู่ระบบ</button>
+      </div>
+      <div class="lopt">
+        <label class="lrem"><input type="checkbox" id="pwRem"> จดจำรหัสผ่านในเครื่องนี้</label>
+        <button type="button" id="forgotBtn" class="llink">ลืมรหัสผ่าน?</button>
+      </div>
+    </form>
+    <p id="loginMsg" class="lmsg" role="status"></p>
+    <p id="demoHint" class="ldemo" hidden>ข้อมูลทดลอง (สมมติทั้งหมด) · รหัสผ่าน <b>demo1234</b></p>
+    <form id="forgotForm" class="forgot" hidden>
+      <b>ลืมรหัสผ่าน</b>
+      <p>คำขอจะถูกส่งถึงผู้ดูแลระบบ ผู้ดูแลจะยืนยันตัวตนแล้วติดต่อกลับ (ระบบไม่ส่งรหัสผ่านทางอีเมล)</p>
+      <input id="fgName" maxlength="80" placeholder="ชื่อ-สกุล / ตำแหน่ง / หน่วย" aria-label="ชื่อ-สกุล ตำแหน่ง หน่วย">
+      <input id="fgContact" maxlength="80" placeholder="ช่องทางติดต่อกลับ (โทร / LINE / อีเมล)" aria-label="ช่องทางติดต่อกลับ">
+      <div class="fact"><button type="button" id="fgCancel" class="llink">ยกเลิก</button><button type="submit" id="fgSend">ส่งคำขอ</button></div>
+      <p id="fgMsg" class="lmsg" role="status"></p>
+    </form>
+  </div>
+</section>
+
+<div id="app" hidden>
+  <aside id="side" aria-label="เมนูหลัก">
+    <div class="sbrand"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 56 13v17c0 15-10 26-24 30C18 56 8 45 8 30V13z" fill="#FFD403"/><path d="M32 12 49 18.5v11.8c0 10.6-7 18.6-17 21.6-10-3-17-11-17-21.6V18.5z" fill="#00264D"/></svg><div><b id="sideCase">ข้อมูลคดี</b><small id="sideUnit"></small></div></div>
+    <nav id="tabs"></nav>
+    <div class="sfoot"><span id="madeAt"></span><span id="buildNo"></span></div>
+  </aside>
+  <div id="scrim" hidden></div>
+  <div id="col">
+    <header id="top">
+      <button type="button" id="menuBtn" class="ib" aria-label="เปิดเมนู"></button>
+      <div class="ttl"><b id="pageTitle"></b><small id="caseTitle"></small></div>
+      <button type="button" id="searchBtn" class="sbtn" aria-label="ค้นหา"><span class="ic-s"></span><span class="sl">ค้นหาบุคคล บัญชี รายการ…</span><kbd>Ctrl K</kbd></button>
+      <button type="button" id="lockBtn" class="ib" aria-label="ล็อกหน้าจอ"></button>
+      <button type="button" id="prefBtn" class="ib" aria-label="ตั้งค่า"></button>
+    </header>
+    <div id="sampleBar" hidden>ข้อมูลตัวอย่าง (สมมติทั้งหมด) — แทนที่ด้วยข้อมูลจริงผ่านเครื่องมือ admin.html</div>
+    <main id="main" tabindex="-1"></main>
+    <footer id="foot">เอกสารลับ · ใช้ในการสอบสวนเท่านั้น · ตัวเลขจาก statement ต้องตรวจทานก่อนอ้างอิง</footer>
+  </div>
+  <nav id="bnav" aria-label="เมนูลัด"></nav>
+</div>
+
+<div id="searchPane" class="ov" hidden role="dialog" aria-modal="true" aria-label="ค้นหา">
+  <div class="spanel">
+    <div class="sinp"><span class="ic-s"></span><input id="q" type="search" placeholder="พิมพ์ชื่อ เลขบัญชี ธนาคาร ยอดเงิน หรือชื่อเมนู" autocomplete="off" aria-label="คำค้น"><button type="button" class="ib xbtn" data-close aria-label="ปิด"></button></div>
+    <div id="qres" class="qres"></div>
+  </div>
+</div>
+
+<div id="modal" class="ov" hidden role="dialog" aria-modal="true">
+  <div class="mbox"><div class="mhd"><b id="mTitle"></b><button type="button" class="ib xbtn" data-close aria-label="ปิด"></button></div><div id="mBody" class="mbody"></div></div>
+</div>
+
+<div id="prefs" class="ov" hidden role="dialog" aria-modal="true" aria-label="ตั้งค่า">
+  <div class="mbox sm"><div class="mhd"><b>ตั้งค่า</b><button type="button" class="ib xbtn" data-close aria-label="ปิด"></button></div>
+    <div class="mbody">
+      <label class="prow"><span>ขนาดตัวอักษร</span><select id="pfFont"><option value="15">เล็ก</option><option value="16">ปกติ</option><option value="18">ใหญ่</option></select></label>
+      <label class="prow"><span>ล็อกหน้าจอเมื่อไม่ได้ใช้งาน</span><select id="pfIdle"><option value="0">ไม่ล็อก</option><option value="10">10 นาที</option><option value="30">30 นาที</option><option value="60">1 ชั่วโมง</option></select></label>
+      <div class="prow"><span>เครื่องนี้</span><b id="pfRem"></b></div>
+      <div class="pact"><button type="button" class="btn" id="pfLock">ล็อกหน้าจอ</button><button type="button" class="btn red" id="pfOut">ออกจากระบบ และลืมรหัสในเครื่องนี้</button></div>
+      <p class="pnote" id="pfVer"></p>
+    </div>
+  </div>
+</div>
+
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script src="config.js"></script>
+<script src="js/roadmap.js"></script>
+<script src="js/core.js"></script>
+<script src="js/pages/home.js"></script>
+<script src="js/pages/acct.js"></script>
+<script src="js/pages/ana.js"></script>
+<script src="js/pages/ana2.js"></script>
+<script src="js/pages/acts.js"></script>
+<script src="js/pages/caseinfo.js"></script>
+<script src="js/pages/wit.js"></script>
+<script src="js/pages/isscc.js"></script>
+<script src="js/pages/overrecon.js"></script>
+<script src="js/pages/assets.js"></script>
+<script src="js/pages/workmeet.js"></script>
+<script src="js/pages/defrecs.js"></script>
+<script src="js/pages/intk.js"></script>
+<script src="js/pages/media.js"></script>
+<script src="js/pages/rpt.js"></script>
+<script src="js/pages/slides.js"></script>
+<script src="js/pages/ai.js"></script>
+<script src="js/pages/setup.js"></script>
+<script src="js/pages/help.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>

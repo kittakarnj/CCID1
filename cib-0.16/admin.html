@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เครื่องมือข้อมูลคดี</title>
+<meta name="claude:search" content="เครื่องมือสำหรับผู้ดูแลระบบข้อมูลคดี ใช้ตรวจไฟล์ข้อมูล JSON แล้วเข้ารหัสด้วยรหัสผ่านเป็นไฟล์ data.enc หรือถอดรหัสไฟล์เดิมเพื่อตรวจสอบ ทำงานในเบราว์เซอร์ทั้งหมด หน้าตาเป็นการ์ดขั้นตอนบนพื้นกรมท่า">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>
+body{background:var(--bg)}
+.ad-hd{background:#00264D;color:#fff;padding:28px max(5vw,16px) 22px}
+.ad-hd h1{margin:0;color:#FFD403;font-size:clamp(1.6rem,4vw,2.4rem);line-height:1.1}
+.ad-hd p{margin:.5em 0 0;color:#B9C7D8;max-width:70ch}
+.ad{max-width:980px;margin:0 auto;padding:20px max(4vw,16px) 48px;display:grid;gap:16px}
+.step{display:grid;grid-template-columns:44px minmax(0,1fr);gap:14px}
+.step>i{width:44px;height:44px;border-radius:50%;background:#FFD403;color:#00264D;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:1.2rem}
+.drop{display:grid;place-items:center;gap:6px;padding:22px;border:2px dashed var(--line);border-radius:12px;text-align:center;color:var(--mut);cursor:pointer}
+.drop.on{border-color:var(--acc);background:var(--soft)}
+.drop input{display:none}
+.f{display:grid;gap:6px;margin-top:12px}
+.f input{min-height:46px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);font-size:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;align-items:center}
+.rep{margin-top:12px;font-size:.92rem}
+.rep .ok{color:var(--green)}.rep .bad{color:var(--red)}.rep .warn{color:var(--amber)}
+.rep ul{margin:6px 0 0;padding-left:20px}
+.cnt{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:10px}
+.cnt div{background:var(--soft);border-radius:10px;padding:8px 10px}
+.cnt b{display:block;font-size:1.3rem;color:var(--nv)}
+.cnt small{color:var(--mut)}
+.note{font-size:.88rem;color:var(--mut)}
+</style>
+</head>
+<body>
+<header class="ad-hd">
+  <h1>เครื่องมือข้อมูลคดี</h1>
+  <p>สำหรับผู้ดูแลระบบ : ตรวจไฟล์ข้อมูล แล้วเข้ารหัสเป็น <b>data.enc</b> เพื่อวางคู่กับหน้าเว็บ · ทำงานในเครื่องนี้ทั้งหมด ไม่มีข้อมูลถูกส่งออกไปที่ใด</p>
+</header>
+<main class="ad">
+
+<section class="card step" id="newCase"><i>★</i><div>
+  <h2>สร้างคดีใหม่ (เริ่มจากว่าง)</h2>
+  <p class="note">ได้ไฟล์ข้อมูลเปล่าที่เข้ารหัสแล้ว → อัปโหลดขึ้นเว็บ → เข้าระบบแล้วกรอกบุคคล นำเข้า statement ต่อในเว็บได้เลย ไม่ต้องแก้ JSON</p>
+  <div class="f"><label for="nCase">ชื่อคดี / เรื่อง *</label><input id="nCase" placeholder="เช่น คดีหลอกลงทุนออนไลน์ เพจ ABC"></div>
+  <div class="f"><label for="nNo">คดีอาญาที่ / เลขรับแจ้ง</label><input id="nNo"></div>
+  <div class="f"><label for="nUnit">หน่วยงาน / ชุดสืบสวน</label><input id="nUnit"></div>
+  <div class="f"><label for="nCode">รหัสคดีในลิงก์ (a-z 0-9 - _ · เว้นว่าง = คดีหลักของเว็บ ใช้ไฟล์ data.enc)</label><input id="nCode" placeholder="เช่น fraud2570" autocapitalize="off" spellcheck="false"></div>
+  <div class="f"><label for="nP1">รหัสผ่านของคดี (12 ตัวอักษรขึ้นไป) *</label><input id="nP1" type="password" autocomplete="new-password"></div>
+  <div class="f"><label for="nP2">ยืนยันรหัสผ่าน *</label><input id="nP2" type="password" autocomplete="new-password"></div>
+  <div class="row"><button type="button" class="btn pri" id="nBtn">สร้างคดีและดาวน์โหลดไฟล์ข้อมูล</button></div>
+  <div class="rep" id="nRep"></div>
+</div></section>
+
+<section class="card step"><i>1</i><div>
+  <h2>เลือกไฟล์ข้อมูล (JSON)</h2>
+  <label class="drop" id="drop"><input type="file" id="fJson" accept=".json,application/json"><b>แตะเพื่อเลือก หรือลากไฟล์ .json มาวาง</b><span id="fName">ยังไม่ได้เลือกไฟล์</span></label>
+  <div class="row"><button type="button" class="btn" id="tplBtn">ดาวน์โหลดแม่แบบว่าง</button><span class="note">โครงสร้างข้อมูลอธิบายไว้ใน README.md</span></div>
+  <div class="rep" id="rep"></div>
+</div></section>
+
+<section class="card step"><i>2</i><div>
+  <h2>ตั้งรหัสผ่านแล้วเข้ารหัส</h2>
+  <p class="note">ทุกคนในทีมใช้รหัสนี้เข้าเว็บ ควรยาว 12 ตัวอักษรขึ้นไป · ถ้าเปลี่ยนรหัส ทุกเครื่องที่จดจำรหัสไว้ต้องพิมพ์ใหม่</p>
+  <div class="f"><label for="p1">รหัสผ่าน</label><input id="p1" type="password" autocomplete="new-password"></div>
+  <div class="f"><label for="p2">ยืนยันรหัสผ่าน</label><input id="p2" type="password" autocomplete="new-password"></div>
+  <div class="f"><label for="eCode">รหัสคดีในลิงก์ (เว้นว่าง = data.enc)</label><input id="eCode" autocapitalize="off" spellcheck="false"></div>
+  <div class="row"><button type="button" class="btn pri" id="encBtn" disabled>เข้ารหัสและดาวน์โหลดไฟล์ข้อมูล</button></div>
+  <div class="rep" id="encRep"></div>
+</div></section>
+
+<section class="card step"><i>3</i><div>
+  <h2>ตรวจไฟล์ .enc ที่มีอยู่</h2>
+  <p class="note">ถอดรหัสเพื่อดูว่ารหัสถูกต้องและข้อมูลครบ หรือดึงข้อมูลเดิมออกมาแก้ไข</p>
+  <label class="drop" id="drop2"><input type="file" id="fEnc" accept=".enc"><b>เลือกไฟล์ .enc</b><span id="fName2">ยังไม่ได้เลือกไฟล์</span></label>
+  <div class="f"><label for="p3">รหัสผ่านของไฟล์</label><input id="p3" type="password" autocomplete="current-password"></div>
+  <div class="row"><button type="button" class="btn" id="decBtn">ถอดรหัสตรวจสอบ</button><button type="button" class="btn" id="decDl" hidden>ดาวน์โหลดเป็น JSON</button></div>
+  <div class="rep" id="decRep"></div>
+</div></section>
+
+<p class="note">ไฟล์ JSON ที่ยังไม่เข้ารหัสมีข้อมูลคดีทั้งหมด — ห้ามอัปโหลดขึ้นเว็บ และลบทิ้งเมื่อไม่ใช้แล้ว · อัปโหลดขึ้นเว็บเฉพาะ data.enc</p>
+</main>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ITER = 600000;
+let DATA = null, DEC = null;
+
+async function keyOf(pw, salt) {
+  const b = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: ITER, hash: "SHA-256" }, b, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+const gz = async (s) => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer());
+const gunz = async (b) => new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+function save(name, blob) { const u = URL.createObjectURL(blob), a = document.createElement("a"); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+
+/* ตรวจโครงสร้างข้อมูล schema 1 */
+function check(d) {
+  const err = [], warn = [];
+  if (typeof d !== "object" || Array.isArray(d)) return { err: ["ไฟล์ต้องเป็นออบเจกต์ JSON { ... }"], warn };
+  if (!d.case) warn.push("ไม่มีชื่อคดี (case)");
+  for (const k of ["persons", "accounts", "tx"]) if (!Array.isArray(d[k])) err.push(`ไม่มีรายการ ${k} [ ]`);
+  if (err.length) return { err, warn };
+  const P = new Set(), A = new Set(), N = new Set();
+  d.persons.forEach((p, i) => { if (!p.id || !p.name) err.push(`บุคคลแถวที่ ${i + 1} ไม่มี id หรือ name`); else if (P.has(p.id)) err.push(`รหัสบุคคลซ้ำ: ${p.id}`); P.add(p.id); });
+  d.accounts.forEach((a, i) => {
+    if (!a.id || !a.no) err.push(`บัญชีแถวที่ ${i + 1} ไม่มี id หรือ no`); else if (A.has(a.id)) err.push(`รหัสบัญชีซ้ำ: ${a.id}`);
+    A.add(a.id); const n = String(a.no || "").replace(/\D/g, ""); if (N.has(n)) warn.push(`เลขบัญชีซ้ำ: ${a.no}`); N.add(n);
+    if (a.owner && !P.has(a.owner)) warn.push(`บัญชี ${a.no} อ้างเจ้าของ ${a.owner} ที่ไม่มีในรายชื่อบุคคล`);
+  });
+  let bad = 0, noacc = 0; const T = new Set();
+  d.tx.forEach((t) => { if (!/^\d{4}-\d\d-\d\d \d\d:\d\d/.test(t.dt || "") || typeof t.amt !== "number") bad++; if (!A.has(t.acc)) noacc++; if (T.has(t.id)) warn.push(`รหัสรายการซ้ำ: ${t.id}`); T.add(t.id); });
+  if (bad) err.push(`รายการเดินบัญชี ${bad} รายการ วันที่ไม่ใช่รูปแบบ "YYYY-MM-DD HH:MM" หรือจำนวนเงินไม่ใช่ตัวเลข`);
+  if (noacc) err.push(`รายการเดินบัญชี ${noacc} รายการ อ้างบัญชีที่ไม่มีในรายการบัญชี`);
+  (d.wit || []).forEach((w) => { if (w.person && !P.has(w.person)) warn.push(`ทะเบียนสอบปากคำ ${w.id} อ้างบุคคล ${w.person} ที่ไม่มี`); });
+  (d.rel || []).forEach((r) => { if (!P.has(r.a) || !P.has(r.b)) warn.push(`ความสัมพันธ์ "${r.type}" อ้างบุคคลที่ไม่มี (${r.a} – ${r.b})`); });
+  (d.charges || []).forEach((c) => { if (!P.has(c.person)) warn.push(`ข้อหา "${c.charge}" อ้างบุคคล ${c.person} ที่ไม่มี`); });
+  return { err, warn: warn.slice(0, 20) };
+}
+function counts(d) { return `<div class="cnt">${[["บุคคล", (d.persons || []).length], ["บัญชี", (d.accounts || []).length], ["รายการ", (d.tx || []).length], ["ความสัมพันธ์", (d.rel || []).length], ["เหตุการณ์", (d.events || []).length], ["ข้อหา", (d.charges || []).length]].map(([k, v]) => `<div><b>${v.toLocaleString("th-TH")}</b><small>${k}</small></div>`).join("")}</div>`; }
+function report(el, d) {
+  const r = check(d);
+  el.innerHTML = `${counts(d)}${r.err.length ? `<p class="bad"><b>ต้องแก้ก่อนเข้ารหัส</b></p><ul>${r.err.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : `<p class="ok"><b>โครงสร้างถูกต้อง</b> · ${esc(d.case || "")}</p>`}${r.warn.length ? `<p class="warn">ข้อควรตรวจ</p><ul>${r.warn.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}`;
+  return !r.err.length;
+}
+function pick(inp, drop, nameEl, cb) {
+  inp.onchange = () => inp.files[0] && cb(inp.files[0]);
+  drop.addEventListener("dragover", (e) => { e.preventDefault(); drop.classList.add("on"); });
+  drop.addEventListener("dragleave", () => drop.classList.remove("on"));
+  drop.addEventListener("drop", (e) => { e.preventDefault(); drop.classList.remove("on"); const f = e.dataTransfer.files[0]; if (f) cb(f); });
+  return (f) => (nameEl.textContent = `${f.name} · ${(f.size / 1024).toLocaleString("th-TH", { maximumFractionDigits: 0 })} KB`);
+}
+const show1 = pick($("#fJson"), $("#drop"), $("#fName"), async (f) => {
+  show1(f); DATA = null; $("#encBtn").disabled = true;
+  try { const d = JSON.parse(await f.text()); if (report($("#rep"), d)) { DATA = d; $("#encBtn").disabled = false; } }
+  catch (e) { $("#rep").innerHTML = `<p class="bad">อ่าน JSON ไม่ได้ : ${esc(e.message)}</p>`; }
+});
+let ENC = null;
+const show2 = pick($("#fEnc"), $("#drop2"), $("#fName2"), async (f) => { show2(f); ENC = new Uint8Array(await f.arrayBuffer()); });
+
+$("#tplBtn").onclick = () => save("แม่แบบข้อมูลคดี.json", new Blob([JSON.stringify({
+  schema: 1, case: "ชื่อเรื่องคดี", caseNo: "คดีอาญาที่ .../25..", unit: "หน่วยงาน", made: "2026-12-16 09:00", summary: "สรุปย่อพฤติการณ์คดี",
+  persons: [{ id: "p1", name: "ชื่อ-สกุล", role: "ผู้ต้องหา", note: "", facts: "พฤติการณ์", alias: ["ชื่อภาษาอังกฤษ / ชื่อเดิม"] }, { id: "p2", name: "ชื่อ-สกุล", role: "ผู้เกี่ยวข้อง", note: "" }],
+  rel: [{ a: "p1", b: "p2", type: "คู่สมรส" }],
+  accounts: [{ id: "a1", bank: "KBANK", no: "000-0-00000-0", name: "ชื่อบัญชี", owner: "p1", group: "ผู้ต้องหา", type: "ออมทรัพย์", stm: true, note: "" }],
+  tx: [{ id: "t1", acc: "a1", dt: "2026-01-31 13:45", amt: 1000, bal: 1000, ch: "รับโอน", cpNo: "", cpName: "", cpBank: "", desc: "", loc: "" }],
+  events: [{ dt: "2026-01-31", title: "เหตุการณ์", detail: "", tag: "คดี" }],
+  charges: [{ person: "p1", charge: "ข้อหา", law: "บทกฎหมาย", status: "สถานะ" }],
+  wit: [{ id: "w1", person: "p1", role: "ผู้ต้องหา", status: "นัดแล้ว", date: "2026-12-22", time: "09:30", place: "", officer: "", summary: "", text: "" }],
+  brief: { to: "ผู้บังคับบัญชา", subject: "เรื่อง", facts: "ข้อเท็จจริงโดยย่อ", next: ["สิ่งที่จะดำเนินการต่อ"] }
+}, null, 1)], { type: "application/json" }));
+
+const code0 = (new URLSearchParams(location.search).get("c") || "").toLowerCase();
+if (code0) { $("#nCode").value = code0; $("#eCode").value = code0; }
+function fileName(c) { c = String(c || "").trim().toLowerCase(); if (!c) return "data.enc"; if (!/^[a-z0-9_-]{1,40}$/.test(c)) return null; return `data-${c}.enc`; }
+const siteBase = () => location.origin + location.pathname.replace(/[^/]*$/, "");
+const nowStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const b64 = (u8) => btoa(String.fromCharCode(...u8));
+async function encryptTo(obj, p) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyOf(p, salt), await gz(JSON.stringify(obj))));
+  const out = new Uint8Array(32 + ct.length); out.set(new TextEncoder().encode("CIB1")); out.set(salt, 4); out.set(iv, 20); out.set(ct, 32); return out;
+}
+$("#nBtn").onclick = async () => {
+  const rep = $("#nRep"), name = $("#nCase").value.trim(), p = $("#nP1").value, code = $("#nCode").value.trim().toLowerCase(), fn = fileName(code);
+  if (!name) { rep.innerHTML = `<p class="bad">กรุณาใส่ชื่อคดี</p>`; return; }
+  if (fn === null) { rep.innerHTML = `<p class="bad">รหัสคดีใช้ได้เฉพาะ a-z 0-9 - _ (ไม่เกิน 40 ตัว)</p>`; return; }
+  if (p.length < 12) { rep.innerHTML = `<p class="bad">รหัสผ่านต้องยาวอย่างน้อย 12 ตัวอักษร</p>`; return; }
+  if (p !== $("#nP2").value) { rep.innerHTML = `<p class="bad">รหัสผ่านทั้งสองช่องไม่ตรงกัน</p>`; return; }
+  $("#nBtn").disabled = true; rep.innerHTML = `<p>กำลังเข้ารหัส…</p>`;
+  try {
+    const d = { schema: 1, case: name, caseNo: $("#nNo").value.trim(), unit: $("#nUnit").value.trim(), made: nowStr(), summary: "", fkey: b64(crypto.getRandomValues(new Uint8Array(32))),
+      persons: [], rel: [], accounts: [], tx: [], events: [{ id: "e1", dt: nowStr().slice(0, 10), title: "เปิดแฟ้มคดีในระบบ", tag: "คดี" }], camp: [], cc: { cards: [], tx: [] }, assets: [], plan: [], defences: [], recs: [], meet: [], search: [], issues: [], wit: [], brief: { next: [] }, charges: [], files: [], links: [], reg: [], rpt: {} };
+    const out = await encryptTo(d, p); save(fn, new Blob([out], { type: "application/octet-stream" }));
+    const link = siteBase() + (code ? "?c=" + code : "");
+    rep.innerHTML = `<p class="ok"><b>สร้าง ${esc(fn)} แล้ว</b> — ขั้นต่อไป :</p><ol><li>อัปโหลด <b>${esc(fn)}</b> ไปไว้ที่โฟลเดอร์หลักของเว็บ (ที่เดียวกับ index.html)${code ? ` · ภาพ/เอกสารของคดีนี้จะอยู่ในโฟลเดอร์ <b>files/${esc(code)}/</b>` : ""}</li><li>รอ 1–3 นาที แล้วเปิดลิงก์คดี : <b><a href="${esc(link)}">${esc(link)}</a></b></li><li>เข้าระบบด้วยรหัสผ่านที่เพิ่งตั้ง → ระบบพาไปหน้า <b>เริ่มคดีใหม่</b></li><li>ส่งลิงก์ให้ทีม และแจ้งรหัสผ่านแยกช่องทาง</li></ol><p class="note">เก็บรหัสผ่านไว้ในที่ปลอดภัย — ลืมรหัสผ่านแล้วกู้ข้อมูลไม่ได้</p>`;
+    $("#nP1").value = ""; $("#nP2").value = "";
+  } catch (e) { rep.innerHTML = `<p class="bad">สร้างไม่สำเร็จ : ${esc(e.message)}</p>`; }
+  $("#nBtn").disabled = false;
+};
+$("#encBtn").onclick = async () => {
+  const p = $("#p1").value, rep = $("#encRep");
+  if (!DATA) return; if (p.length < 8) { rep.innerHTML = `<p class="bad">รหัสผ่านต้องยาวอย่างน้อย 8 ตัวอักษร</p>`; return; }
+  if (p !== $("#p2").value) { rep.innerHTML = `<p class="bad">รหัสผ่านทั้งสองช่องไม่ตรงกัน</p>`; return; }
+  $("#encBtn").disabled = true; rep.innerHTML = `<p>กำลังเข้ารหัส…</p>`;
+  try {
+    if (!DATA.made) DATA.made = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; })();
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyOf(p, salt), await gz(JSON.stringify(DATA))));
+    const out = new Uint8Array(32 + ct.length); out.set(new TextEncoder().encode("CIB1")); out.set(salt, 4); out.set(iv, 20); out.set(ct, 32);
+    const fn = fileName($("#eCode").value); if (fn === null) { rep.innerHTML = `<p class="bad">รหัสคดีใช้ได้เฉพาะ a-z 0-9 - _</p>`; $("#encBtn").disabled = false; return; }
+    save(fn, new Blob([out], { type: "application/octet-stream" }));
+    rep.innerHTML = `<p class="ok"><b>สร้าง ${esc(fn)} แล้ว</b> (${(out.length / 1024).toLocaleString("th-TH", { maximumFractionDigits: 0 })} KB) — นำไปแทนไฟล์เดิมในเว็บ แล้วแจ้งทีมให้รีเฟรชหน้า</p><p class="note">ถ้าไฟล์ไม่ถูกดาวน์โหลด แสดงว่าเปิดหน้านี้ในตัวอย่างที่ห้ามดาวน์โหลด ให้เปิดจากเว็บของหน่วยงานแทน</p>`;
+  } catch (e) { rep.innerHTML = `<p class="bad">เข้ารหัสไม่สำเร็จ : ${esc(e.message)}</p>`; }
+  $("#encBtn").disabled = false;
+};
+$("#decBtn").onclick = async () => {
+  const rep = $("#decRep"); $("#decDl").hidden = true;
+  if (!ENC) { rep.innerHTML = `<p class="bad">ยังไม่ได้เลือกไฟล์ .enc</p>`; return; }
+  if (String.fromCharCode(...ENC.slice(0, 4)) !== "CIB1") { rep.innerHTML = `<p class="bad">ไม่ใช่ไฟล์รูปแบบ CIB1</p>`; return; }
+  rep.innerHTML = `<p>กำลังถอดรหัส…</p>`;
+  try { DEC = JSON.parse(await gunz(await crypto.subtle.decrypt({ name: "AES-GCM", iv: ENC.slice(20, 32) }, await keyOf($("#p3").value, ENC.slice(4, 20)), ENC.slice(32)))); report(rep, DEC); $("#decDl").hidden = false; }
+  catch (e) { rep.innerHTML = `<p class="bad">ถอดรหัสไม่ได้ — รหัสผ่านไม่ถูกต้อง หรือไฟล์เสีย</p>`; }
+};
+$("#decDl").onclick = () => DEC && save("ข้อมูลคดี.json", new Blob([JSON.stringify(DEC, null, 1)], { type: "application/json" }));
+}
+</script>
+</body>
+</html>
