@@ -136,7 +136,7 @@
         <div id="ikFl"></div></section>
       <section class="card"><h2>3. ออกไฟล์ข้อมูลใหม่</h2>
         <div class="ik-f"><label class="w2">รหัสผ่านปัจจุบัน (ยืนยันสิทธิ์)<input id="ikPw" type="password" autocomplete="current-password"></label><label class="w2">รหัสผ่านใหม่ (เว้นว่าง = ใช้รหัสเดิม)<input id="ikPw2" type="password" autocomplete="new-password"></label></div>
-        <div class="pact" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><button type="button" class="btn" id="ikTry">ใช้ในเครื่องนี้ก่อน (ตรวจทุกเมนู)</button><button type="button" class="btn pri" id="ikOut">สร้าง data.enc ใหม่และดาวน์โหลด</button></div>
+        <div class="pact" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><button type="button" class="btn" id="ikTry">ใช้ในเครื่องนี้ก่อน (ตรวจทุกเมนู)</button><button type="button" class="btn pri" id="ikOut">สร้าง ${OUT_NAME} ใหม่และดาวน์โหลด</button></div>
         <p class="hint" id="ikRes">หลังได้ไฟล์ : อัปโหลด ${OUT_NAME} แทนไฟล์เดิมในเว็บของหน่วย → แจ้งทีมรีเฟรช → ทีมกด “ล้าง” การแก้ไขในเครื่องที่ส่งมาแล้ว</p></section></div>`;
     pendList(el); teamList(el); bindImport(el); bindFiles(el);
     $("#ikTeamAdd", el).onclick = async () => { const t = $("#ikTeam", el).value.trim(); if (!t) return; let o; try { o = JSON.parse(t); } catch (e) { return toast("ข้อความไม่ใช่ JSON ที่ถูกต้อง"); } (Array.isArray(o) ? o : [o]).forEach((x) => P.team.push(x)); await savePend(); $("#ikTeam", el).value = ""; toast("เพิ่มชุดการแก้ไขแล้ว"); page(el); };
